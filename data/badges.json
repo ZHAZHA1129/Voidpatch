@@ -1,0 +1,88 @@
+{
+  "badges": [
+    {
+      "id": "pinhole_aesthetic",
+      "name": "針孔美學",
+      "cost": 5,
+      "desc": "每個「1 格孤島小窗」額外 +0.8× 倍率",
+      "icon_path": "res://assets/icons/badge_pinhole.png"
+    },
+    {
+      "id": "kintsugi_master",
+      "name": "金繼大師",
+      "cost": 6,
+      "desc": "重疊裂痕不再扣分，改為每格 +35 分並閃耀金脈",
+      "icon_path": "res://assets/icons/badge_kintsugi.png"
+    },
+    {
+      "id": "contrast_tailor",
+      "name": "撞色縫匠",
+      "cost": 5,
+      "desc": "「異質接縫」張力分數翻倍（+12 → +24 / 段）",
+      "icon_path": "res://assets/icons/badge_seam.png"
+    },
+    {
+      "id": "edge_gambler",
+      "name": "極限賭徒",
+      "cost": 5,
+      "desc": "第 4 片起的連放風險倍率加倍（+0.25× → +0.5×）",
+      "icon_path": "res://assets/icons/badge_gambler.png"
+    },
+    {
+      "id": "anti_crack_resin",
+      "name": "防裂樹脂",
+      "cost": 4,
+      "desc": "每幅畫作的裂痕承受上限 +2",
+      "icon_path": "res://assets/icons/badge_resin.png"
+    },
+    {
+      "id": "sharp_scissors",
+      "name": "銳利剪刀",
+      "cost": 4,
+      "desc": "每幅畫作的像素剪刀使用次數 +2",
+      "icon_path": "res://assets/icons/badge_scissors.png"
+    },
+    {
+      "id": "void_resonance",
+      "name": "空洞共振",
+      "cost": 7,
+      "desc": "同時圍出 3 個以上封閉留白時，總倍率額外 ×1.5",
+      "icon_path": "res://assets/icons/badge_resonance.png"
+    },
+    {
+      "id": "slit_connoisseur",
+      "name": "裂隙鑑賞家",
+      "cost": 5,
+      "desc": "每個「細長裂隙」空洞額外 +0.6× 倍率",
+      "icon_path": "res://assets/icons/badge_slit.png"
+    },
+    {
+      "id": "irregular_purist",
+      "name": "不規則原教旨",
+      "cost": 6,
+      "desc": "每個「異形孔洞」額外 +40 基礎分與 +0.6× 倍率",
+      "icon_path": "res://assets/icons/badge_irregular.png"
+    },
+    {
+      "id": "gold_collector",
+      "name": "金箔收藏家",
+      "cost": 6,
+      "desc": "畫框上每有 1 格「金箔星屑」像素，總倍率 +0.1×",
+      "icon_path": "res://assets/icons/badge_goldfoil.png"
+    },
+    {
+      "id": "salvage_dealer",
+      "name": "殘片折價",
+      "cost": 4,
+      "desc": "畫作不幸碎裂時，仍保留 75% 殘值分數（原 40%）",
+      "icon_path": "res://assets/icons/badge_salvage.png"
+    },
+    {
+      "id": "dense_tension",
+      "name": "滿框壓迫",
+      "cost": 6,
+      "desc": "封框時畫布覆蓋率達 50% 以上，總倍率額外 ×1.4",
+      "icon_path": "res://assets/icons/badge_dense.png"
+    }
+  ]
+}

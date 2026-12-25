@@ -1,0 +1,60 @@
+{
+  "exhibitions": [
+    {
+      "day": 1,
+      "title": "第 1 日・巷弄快閃展",
+      "subtitle": "試著用碎塊圍出第一個封閉留白",
+      "target_score": 320,
+      "attempts": 2,
+      "reward_gold": 5
+    },
+    {
+      "day": 2,
+      "title": "第 2 日・獨立印刷市集",
+      "subtitle": "利用異質花紋貼合拉高張力分數",
+      "target_score": 580,
+      "attempts": 2,
+      "reward_gold": 6
+    },
+    {
+      "day": 3,
+      "title": "第 3 日・灰牆實驗畫廊",
+      "subtitle": "在裂痕邊緣賭上連放倍率",
+      "target_score": 920,
+      "attempts": 2,
+      "reward_gold": 7
+    },
+    {
+      "day": 4,
+      "title": "第 4 日・幾何解構特展",
+      "subtitle": "多洞交響與徽章流派開始發威",
+      "target_score": 1400,
+      "attempts": 2,
+      "reward_gold": 8
+    },
+    {
+      "day": 5,
+      "title": "第 5 日・雙年展副館",
+      "subtitle": "精準剪裁每一顆突出像素",
+      "target_score": 2050,
+      "attempts": 2,
+      "reward_gold": 9
+    },
+    {
+      "day": 6,
+      "title": "第 6 日・當代美術館夜場",
+      "subtitle": "負空間與裂痕的極限平衡",
+      "target_score": 2900,
+      "attempts": 2,
+      "reward_gold": 10
+    },
+    {
+      "day": 7,
+      "title": "第 7 日・終極留白殿堂",
+      "subtitle": "以一幅傳世畸形拼貼征服藝壇",
+      "target_score": 4000,
+      "attempts": 2,
+      "reward_gold": 15
+    }
+  ]
+}

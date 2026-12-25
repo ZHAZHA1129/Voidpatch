@@ -1,0 +1,12 @@
+# Godot 4 快取目錄（開啟專案時會自動重建）
+.godot/
+
+# 本地匯出之大型執行檔（單檔超過 GitHub 100MB 限制，改由 GitHub Releases 發布）
+本地檔/*.exe
+本地檔/*.pck
+本地檔/*.zip
+
+# 系統暫存檔
+.DS_Store
+Thumbs.db
+desktop.ini

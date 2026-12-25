@@ -1,0 +1,58 @@
+{
+  "textures": [
+    {
+      "id": "crimson_stripe",
+      "name": "朱紅斜紋",
+      "color_hex": "#D94A38",
+      "accent_hex": "#F2E0C6",
+      "base_per_cell": 6,
+      "rarity": "common",
+      "texture_path": "res://assets/textures/patterns/crimson_stripe.png"
+    },
+    {
+      "id": "indigo_dots",
+      "name": "靛藍點陣",
+      "color_hex": "#2E5283",
+      "accent_hex": "#B0D4EC",
+      "base_per_cell": 6,
+      "rarity": "common",
+      "texture_path": "res://assets/textures/patterns/indigo_dots.png"
+    },
+    {
+      "id": "ochre_grid",
+      "name": "赭黃格紋",
+      "color_hex": "#D69E2E",
+      "accent_hex": "#5C3A1A",
+      "base_per_cell": 6,
+      "rarity": "common",
+      "texture_path": "res://assets/textures/patterns/ochre_grid.png"
+    },
+    {
+      "id": "moss_wave",
+      "name": "苔綠波紋",
+      "color_hex": "#3F7D58",
+      "accent_hex": "#A4D6AA",
+      "base_per_cell": 6,
+      "rarity": "common",
+      "texture_path": "res://assets/textures/patterns/moss_wave.png"
+    },
+    {
+      "id": "plum_noise",
+      "name": "梅紫噪點",
+      "color_hex": "#7B4B7A",
+      "accent_hex": "#E0B2D8",
+      "base_per_cell": 7,
+      "rarity": "common",
+      "texture_path": "res://assets/textures/patterns/plum_noise.png"
+    },
+    {
+      "id": "gold_foil",
+      "name": "金箔星屑",
+      "color_hex": "#E8C15A",
+      "accent_hex": "#FFF9DE",
+      "base_per_cell": 12,
+      "rarity": "rare",
+      "texture_path": "res://assets/textures/patterns/gold_foil.png"
+    }
+  ]
+}
