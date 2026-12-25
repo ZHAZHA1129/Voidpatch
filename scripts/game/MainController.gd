@@ -9,6 +9,8 @@ enum ScreenState { TITLE, PLAYING, SCORING, SHOP, END_RUN }
 
 var state: ScreenState = ScreenState.TITLE
 var paused: bool = false
+var is_portrait: bool = false
+var touch_ui_visible: bool = false
 
 # 單局進度狀態
 var current_day_idx: int = 0
@@ -52,6 +54,24 @@ var help_overlay: Control
 var end_overlay: Control
 
 var lbl_title_record: Label
+var title_panel: PanelContainer
+var shop_panel: PanelContainer
+var scoring_panel: PanelContainer
+var pause_panel: PanelContainer
+var help_panel: PanelContainer
+var end_panel: PanelContainer
+
+var root_box: BoxContainer
+var left_slot: Control
+var left_v: BoxContainer
+var left_info_box: VBoxContainer
+var score_slot: Control
+var badge_section_v: VBoxContainer
+var right_slot: Control
+var cards_box: BoxContainer
+var cur_head: Label
+var nxt_head: Label
+var right_spacer: Control
 var board_view: BoardView
 var current_card: PieceCardView
 var next_card: PieceCardView
@@ -68,6 +88,7 @@ var lbl_cracks: Label
 var lbl_hint_banner: Label
 var badge_grid: GridContainer
 var btn_scissors: Button
+var btn_confirm_place: Button
 var btn_seal: Button
 var btn_mute: Button
 
@@ -80,8 +101,8 @@ var btn_scoring_next: Button
 
 # 商店節點
 var lbl_shop_header: Label
-var hbox_shop_badges: HBoxContainer
-var hbox_shop_pieces: HBoxContainer
+var hbox_shop_badges: FlowContainer
+var hbox_shop_pieces: FlowContainer
 var lbl_shop_owned: Label
 var btn_reroll: Button
 
@@ -91,7 +112,10 @@ var lbl_end_stats: Label
 
 func _ready() -> void:
 	randomize()
+	touch_ui_visible = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("ios")
 	_build_all_ui()
+	get_viewport().size_changed.connect(_on_viewport_resized)
+	_apply_responsive_layout()
 	_show_title()
 
 func _process(delta: float) -> void:
@@ -149,14 +173,14 @@ func _build_title_ui() -> void:
 	title_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(title_layer)
 
-	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(640, 480)
-	title_layer.add_child(card)
+	title_panel = PanelContainer.new()
+	title_panel.custom_minimum_size = Vector2(640, 480)
+	title_layer.add_child(title_panel)
 
 	var vbox := VBoxContainer.new()
 	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
 	vbox.add_theme_constant_override("separation", 16)
-	card.add_child(vbox)
+	title_panel.add_child(vbox)
 
 	var icon_rect := TextureRect.new()
 	icon_rect.texture = GameData.get_tex("res://icon.png")
@@ -222,53 +246,60 @@ func _build_game_ui() -> void:
 	game_layer.add_theme_constant_override("margin_bottom", 14)
 	add_child(game_layer)
 
-	var root_hbox := HBoxContainer.new()
-	root_hbox.add_theme_constant_override("separation", 18)
-	game_layer.add_child(root_hbox)
+	root_box = BoxContainer.new()
+	root_box.vertical = false
+	root_box.add_theme_constant_override("separation", 14)
+	game_layer.add_child(root_box)
 
-	# --- 左欄：固定寬度外殼，避免任何文字變更牽動中間畫框 ---
-	var left_slot := Control.new()
+	# --- 左欄（橫向）／上方精簡資訊欄（手機直向） ---
+	left_slot = Control.new()
 	left_slot.custom_minimum_size = Vector2(315, 0)
 	left_slot.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	left_slot.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	left_slot.clip_contents = true
-	root_hbox.add_child(left_slot)
+	root_box.add_child(left_slot)
 
 	var left_panel := PanelContainer.new()
 	left_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
 	left_panel.clip_contents = true
 	left_slot.add_child(left_panel)
 
-	var left_v := VBoxContainer.new()
+	left_v = BoxContainer.new()
+	left_v.vertical = true
 	left_v.add_theme_constant_override("separation", 8)
 	left_panel.add_child(left_v)
 
+	left_info_box = VBoxContainer.new()
+	left_info_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left_info_box.add_theme_constant_override("separation", 6)
+	left_v.add_child(left_info_box)
+
 	lbl_day_title = Label.new()
 	lbl_day_title.clip_text = true
-	lbl_day_title.add_theme_font_size_override("font_size", 20)
+	lbl_day_title.add_theme_font_size_override("font_size", 19)
 	lbl_day_title.add_theme_color_override("font_color", Color(0.98, 0.85, 0.52))
-	left_v.add_child(lbl_day_title)
+	left_info_box.add_child(lbl_day_title)
 
 	lbl_day_sub = Label.new()
 	lbl_day_sub.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
-	lbl_day_sub.custom_minimum_size = Vector2(0, 22)
+	lbl_day_sub.custom_minimum_size = Vector2(0, 20)
 	lbl_day_sub.add_theme_font_size_override("font_size", 13)
 	lbl_day_sub.add_theme_color_override("font_color", Color(0.75, 0.71, 0.65))
-	left_v.add_child(lbl_day_sub)
+	left_info_box.add_child(lbl_day_sub)
 
 	bar_day_progress = ProgressBar.new()
-	bar_day_progress.custom_minimum_size = Vector2(0, 22)
+	bar_day_progress.custom_minimum_size = Vector2(0, 20)
 	bar_day_progress.show_percentage = false
-	left_v.add_child(bar_day_progress)
+	left_info_box.add_child(bar_day_progress)
 
 	lbl_day_progress = Label.new()
 	lbl_day_progress.clip_text = true
-	lbl_day_progress.add_theme_font_size_override("font_size", 15)
-	left_v.add_child(lbl_day_progress)
+	lbl_day_progress.add_theme_font_size_override("font_size", 14)
+	left_info_box.add_child(lbl_day_progress)
 
 	var status_row := HBoxContainer.new()
-	status_row.add_theme_constant_override("separation", 14)
-	left_v.add_child(status_row)
+	status_row.add_theme_constant_override("separation", 10)
+	left_info_box.add_child(status_row)
 
 	lbl_attempts = Label.new()
 	lbl_attempts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -278,11 +309,15 @@ func _build_game_ui() -> void:
 	lbl_gold.add_theme_color_override("font_color", Color(0.98, 0.82, 0.36))
 	status_row.add_child(lbl_gold)
 
-	left_v.add_child(HSeparator.new())
+	lbl_cracks = Label.new()
+	lbl_cracks.clip_text = true
+	lbl_cracks.add_theme_font_size_override("font_size", 15)
+	left_info_box.add_child(lbl_cracks)
 
-	# 即時算分面板（固定高度外殼，預覽文字換行絕不推動下方元件）
-	var score_slot := Control.new()
-	score_slot.custom_minimum_size = Vector2(0, 158)
+	# 即時算分面板（固定高度外殼，預覽文字換行絕不推動其他元件）
+	score_slot = Control.new()
+	score_slot.custom_minimum_size = Vector2(0, 148)
+	score_slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	score_slot.clip_contents = true
 	left_v.add_child(score_slot)
 
@@ -297,7 +332,7 @@ func _build_game_ui() -> void:
 
 	var sc_head := Label.new()
 	sc_head.text = "本幅畫作即時估值"
-	sc_head.add_theme_font_size_override("font_size", 14)
+	sc_head.add_theme_font_size_override("font_size", 13)
 	sc_head.add_theme_color_override("font_color", Color(0.72, 0.68, 0.62))
 	sv.add_child(sc_head)
 
@@ -310,50 +345,50 @@ func _build_game_ui() -> void:
 
 	lbl_score_preview = Label.new()
 	lbl_score_preview.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
-	lbl_score_preview.custom_minimum_size = Vector2(0, 48)
+	lbl_score_preview.custom_minimum_size = Vector2(0, 44)
 	lbl_score_preview.clip_text = true
-	lbl_score_preview.add_theme_font_size_override("font_size", 14)
+	lbl_score_preview.add_theme_font_size_override("font_size", 13)
 	lbl_score_preview.add_theme_color_override("font_color", Color(0.98, 0.88, 0.54))
 	sv.add_child(lbl_score_preview)
 
 	lbl_void_summary = Label.new()
 	lbl_void_summary.clip_text = true
-	lbl_void_summary.custom_minimum_size = Vector2(0, 22)
-	lbl_void_summary.add_theme_font_size_override("font_size", 13)
+	lbl_void_summary.custom_minimum_size = Vector2(0, 20)
+	lbl_void_summary.add_theme_font_size_override("font_size", 12)
 	sv.add_child(lbl_void_summary)
 
-	lbl_cracks = Label.new()
-	lbl_cracks.clip_text = true
-	lbl_cracks.add_theme_font_size_override("font_size", 16)
-	left_v.add_child(lbl_cracks)
+	badge_section_v = VBoxContainer.new()
+	badge_section_v.add_theme_constant_override("separation", 6)
+	left_v.add_child(badge_section_v)
 
-	left_v.add_child(HSeparator.new())
+	badge_section_v.add_child(HSeparator.new())
 
 	var badge_title := Label.new()
-	badge_title.text = "已裝備規則徽章（滑鼠懸停看效果）"
+	badge_title.text = "已裝備規則徽章（懸停看效果）"
 	badge_title.clip_text = true
 	badge_title.add_theme_font_size_override("font_size", 13)
 	badge_title.add_theme_color_override("font_color", Color(0.78, 0.74, 0.66))
-	left_v.add_child(badge_title)
+	badge_section_v.add_child(badge_title)
 
 	badge_grid = GridContainer.new()
 	badge_grid.columns = 3
 	badge_grid.add_theme_constant_override("h_separation", 8)
 	badge_grid.add_theme_constant_override("v_separation", 8)
-	left_v.add_child(badge_grid)
+	badge_section_v.add_child(badge_grid)
 
 	# --- 中欄：20x20 畫框舞台 ---
 	var center_v := VBoxContainer.new()
 	center_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center_v.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	center_v.alignment = BoxContainer.ALIGNMENT_CENTER
-	center_v.add_theme_constant_override("separation", 10)
-	root_hbox.add_child(center_v)
+	center_v.add_theme_constant_override("separation", 6)
+	root_box.add_child(center_v)
 
 	lbl_hint_banner = Label.new()
 	lbl_hint_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lbl_hint_banner.custom_minimum_size = Vector2(0, 26)
+	lbl_hint_banner.custom_minimum_size = Vector2(0, 24)
 	lbl_hint_banner.clip_text = true
-	lbl_hint_banner.add_theme_font_size_override("font_size", 15)
+	lbl_hint_banner.add_theme_font_size_override("font_size", 14)
 	lbl_hint_banner.add_theme_color_override("font_color", Color(0.92, 0.86, 0.74))
 	center_v.add_child(lbl_hint_banner)
 
@@ -364,15 +399,16 @@ func _build_game_ui() -> void:
 	board_view.cell_clicked.connect(_on_board_cell_clicked)
 	board_view.right_clicked.connect(_rotate_selected)
 	board_view.hover_preview_changed.connect(_on_hover_preview_changed)
+	board_view.touch_mode_detected.connect(_on_touch_mode_detected)
 	board_center.add_child(board_view)
 
-	# --- 右欄：固定寬度外殼，避免任何文字變更牽動中間畫框 ---
-	var right_slot := Control.new()
+	# --- 右欄（橫向）／下方拇指操作區（手機直向） ---
+	right_slot = Control.new()
 	right_slot.custom_minimum_size = Vector2(268, 0)
 	right_slot.size_flags_horizontal = Control.SIZE_SHRINK_END
 	right_slot.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	right_slot.clip_contents = true
-	root_hbox.add_child(right_slot)
+	root_box.add_child(right_slot)
 
 	var right_panel := PanelContainer.new()
 	right_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -380,27 +416,46 @@ func _build_game_ui() -> void:
 	right_slot.add_child(right_panel)
 
 	var right_v := VBoxContainer.new()
-	right_v.add_theme_constant_override("separation", 8)
+	right_v.add_theme_constant_override("separation", 6)
 	right_panel.add_child(right_v)
 
-	var cur_head := Label.new()
+	cards_box = BoxContainer.new()
+	cards_box.vertical = true
+	cards_box.add_theme_constant_override("separation", 6)
+	right_v.add_child(cards_box)
+
+	var cur_col := VBoxContainer.new()
+	cur_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cur_col.add_theme_constant_override("separation", 4)
+	cards_box.add_child(cur_col)
+
+	cur_head = Label.new()
 	cur_head.text = "當前隨機碎塊（1～5 格）"
-	cur_head.add_theme_font_size_override("font_size", 14)
+	cur_head.clip_text = true
+	cur_head.add_theme_font_size_override("font_size", 13)
 	cur_head.add_theme_color_override("font_color", Color(0.98, 0.86, 0.56))
-	right_v.add_child(cur_head)
+	cur_col.add_child(cur_head)
 
 	current_card = PieceCardView.new()
+	current_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	current_card.cell_snipped.connect(_on_card_cell_snipped)
-	right_v.add_child(current_card)
+	cur_col.add_child(current_card)
 
-	var nxt_head := Label.new()
+	var nxt_col := VBoxContainer.new()
+	nxt_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nxt_col.add_theme_constant_override("separation", 4)
+	cards_box.add_child(nxt_col)
+
+	nxt_head = Label.new()
 	nxt_head.text = "下一個方塊（不可切換）"
-	nxt_head.add_theme_font_size_override("font_size", 14)
+	nxt_head.clip_text = true
+	nxt_head.add_theme_font_size_override("font_size", 13)
 	nxt_head.add_theme_color_override("font_color", Color(0.62, 0.88, 0.88))
-	right_v.add_child(nxt_head)
+	nxt_col.add_child(nxt_head)
 
 	next_card = PieceCardView.new()
-	right_v.add_child(next_card)
+	next_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nxt_col.add_child(next_card)
 
 	var tools_row := HBoxContainer.new()
 	tools_row.add_theme_constant_override("separation", 6)
@@ -409,6 +464,7 @@ func _build_game_ui() -> void:
 	var btn_rot := Button.new()
 	btn_rot.text = "旋轉 [R]"
 	btn_rot.icon = GameData.get_tex("res://assets/icons/tool_rotate.png")
+	btn_rot.custom_minimum_size = Vector2(0, 40)
 	btn_rot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_rot.pressed.connect(_rotate_selected)
 	tools_row.add_child(btn_rot)
@@ -416,27 +472,44 @@ func _build_game_ui() -> void:
 	var btn_flip := Button.new()
 	btn_flip.text = "翻轉 [F]"
 	btn_flip.icon = GameData.get_tex("res://assets/icons/tool_flip.png")
+	btn_flip.custom_minimum_size = Vector2(0, 40)
 	btn_flip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_flip.pressed.connect(_flip_selected)
 	tools_row.add_child(btn_flip)
 
+	var action_row := HBoxContainer.new()
+	action_row.add_theme_constant_override("separation", 6)
+	right_v.add_child(action_row)
+
 	btn_scissors = Button.new()
-	btn_scissors.text = "像素剪刀 [C]（剩 1）"
+	btn_scissors.text = "剪刀 [C]（1）"
 	btn_scissors.icon = GameData.get_tex("res://assets/icons/tool_scissors.png")
+	btn_scissors.custom_minimum_size = Vector2(0, 42)
+	btn_scissors.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_scissors.pressed.connect(_toggle_scissors)
-	right_v.add_child(btn_scissors)
+	action_row.add_child(btn_scissors)
+
+	btn_confirm_place = Button.new()
+	btn_confirm_place.text = "✓ 確認放置"
+	btn_confirm_place.custom_minimum_size = Vector2(0, 42)
+	btn_confirm_place.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_confirm_place.add_theme_color_override("font_color", Color(0.55, 1.0, 0.72))
+	btn_confirm_place.visible = touch_ui_visible
+	btn_confirm_place.disabled = true
+	btn_confirm_place.pressed.connect(func(): board_view.confirm_current_placement())
+	action_row.add_child(btn_confirm_place)
 
 	btn_seal = Button.new()
 	btn_seal.text = "封框結算 [Space]"
 	btn_seal.icon = GameData.get_tex("res://assets/icons/tool_seal.png")
-	btn_seal.custom_minimum_size = Vector2(0, 50)
-	btn_seal.add_theme_font_size_override("font_size", 17)
+	btn_seal.custom_minimum_size = Vector2(0, 46)
+	btn_seal.add_theme_font_size_override("font_size", 16)
 	btn_seal.pressed.connect(_on_seal_pressed)
 	right_v.add_child(btn_seal)
 
-	var spacer := Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	right_v.add_child(spacer)
+	right_spacer = Control.new()
+	right_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right_v.add_child(right_spacer)
 
 	var util_row := HBoxContainer.new()
 	util_row.add_theme_constant_override("separation", 6)
@@ -463,17 +536,17 @@ func _build_shop_ui() -> void:
 	shop_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(shop_layer)
 
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(940, 620)
-	shop_layer.add_child(panel)
+	shop_panel = PanelContainer.new()
+	shop_panel.custom_minimum_size = Vector2(940, 620)
+	shop_layer.add_child(shop_panel)
 
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 14)
-	panel.add_child(v)
+	v.add_theme_constant_override("separation", 12)
+	shop_panel.add_child(v)
 
 	lbl_shop_header = Label.new()
 	lbl_shop_header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lbl_shop_header.add_theme_font_size_override("font_size", 26)
+	lbl_shop_header.add_theme_font_size_override("font_size", 24)
 	lbl_shop_header.add_theme_color_override("font_color", Color(0.98, 0.85, 0.50))
 	v.add_child(lbl_shop_header)
 
@@ -483,25 +556,39 @@ func _build_shop_ui() -> void:
 	lbl_shop_owned.add_theme_color_override("font_color", Color(0.75, 0.88, 0.86))
 	v.add_child(lbl_shop_owned)
 
+	var shop_scroll := ScrollContainer.new()
+	shop_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	shop_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(shop_scroll)
+
+	var sv_shop := VBoxContainer.new()
+	sv_shop.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sv_shop.add_theme_constant_override("separation", 12)
+	shop_scroll.add_child(sv_shop)
+
 	var b_sec := Label.new()
 	b_sec.text = "【規則徽章】（最多裝備 6 枚，直接改寫算分規則）"
+	b_sec.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	b_sec.add_theme_font_size_override("font_size", 15)
-	v.add_child(b_sec)
+	sv_shop.add_child(b_sec)
 
-	hbox_shop_badges = HBoxContainer.new()
-	hbox_shop_badges.alignment = BoxContainer.ALIGNMENT_CENTER
-	hbox_shop_badges.add_theme_constant_override("separation", 14)
-	v.add_child(hbox_shop_badges)
+	hbox_shop_badges = HFlowContainer.new()
+	hbox_shop_badges.alignment = FlowContainer.ALIGNMENT_CENTER
+	hbox_shop_badges.add_theme_constant_override("h_separation", 12)
+	hbox_shop_badges.add_theme_constant_override("v_separation", 12)
+	sv_shop.add_child(hbox_shop_badges)
 
 	var p_sec := Label.new()
 	p_sec.text = "【稀有不規則碎塊】（加入隨機生成池，更容易圍出高倍率空洞）"
+	p_sec.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	p_sec.add_theme_font_size_override("font_size", 15)
-	v.add_child(p_sec)
+	sv_shop.add_child(p_sec)
 
-	hbox_shop_pieces = HBoxContainer.new()
-	hbox_shop_pieces.alignment = BoxContainer.ALIGNMENT_CENTER
-	hbox_shop_pieces.add_theme_constant_override("separation", 18)
-	v.add_child(hbox_shop_pieces)
+	hbox_shop_pieces = HFlowContainer.new()
+	hbox_shop_pieces.alignment = FlowContainer.ALIGNMENT_CENTER
+	hbox_shop_pieces.add_theme_constant_override("h_separation", 14)
+	hbox_shop_pieces.add_theme_constant_override("v_separation", 12)
+	sv_shop.add_child(hbox_shop_pieces)
 
 	var foot := HBoxContainer.new()
 	foot.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -529,13 +616,13 @@ func _build_scoring_overlay() -> void:
 	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
 	scoring_overlay.add_child(cc)
 
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(540, 480)
-	cc.add_child(panel)
+	scoring_panel = PanelContainer.new()
+	scoring_panel.custom_minimum_size = Vector2(540, 480)
+	cc.add_child(scoring_panel)
 
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
-	panel.add_child(v)
+	scoring_panel.add_child(v)
 
 	lbl_scoring_title = Label.new()
 	lbl_scoring_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -583,14 +670,14 @@ func _build_pause_overlay() -> void:
 	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
 	pause_overlay.add_child(cc)
 
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(360, 320)
-	cc.add_child(panel)
+	pause_panel = PanelContainer.new()
+	pause_panel.custom_minimum_size = Vector2(360, 320)
+	cc.add_child(pause_panel)
 
 	var v := VBoxContainer.new()
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_theme_constant_override("separation", 12)
-	panel.add_child(v)
+	pause_panel.add_child(v)
 
 	var t := Label.new()
 	t.text = "畫室暫停"
@@ -641,13 +728,13 @@ func _build_help_overlay() -> void:
 	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
 	help_overlay.add_child(cc)
 
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(680, 520)
-	cc.add_child(panel)
+	help_panel = PanelContainer.new()
+	help_panel.custom_minimum_size = Vector2(680, 520)
+	cc.add_child(help_panel)
 
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 12)
-	panel.add_child(v)
+	v.add_theme_constant_override("separation", 10)
+	help_panel.add_child(v)
 
 	var t := Label.new()
 	t.text = "《留白拼貼師》玩法圖解"
@@ -656,7 +743,13 @@ func _build_help_overlay() -> void:
 	t.add_theme_color_override("font_color", Color(0.98, 0.86, 0.52))
 	v.add_child(t)
 
+	var help_scroll := ScrollContainer.new()
+	help_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	help_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(help_scroll)
+
 	var body := Label.new()
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_theme_font_size_override("font_size", 15)
 	body.text = """1. 核心反直覺規則（20×20 畫框）：不要填滿，要刻意「圍出封閉留白空洞」！
@@ -667,7 +760,7 @@ func _build_help_overlay() -> void:
    • 同時圍出 3 個以上獨立空洞，額外觸發「多洞交響 +0.50×」！
 
 2. 隨機 1～5 格碎塊流與異質接縫：
-   • 每塊碎塊皆由 1～5 格隨機形狀與花紋生成，無法選牌，右側僅預告「下一個方塊」。
+   • 每塊碎塊皆由 1～5 格隨機形狀與花紋生成，無法選牌，右側／下方僅預告「下一個方塊」。
    • 兩種「不同花紋」的碎塊邊緣相鄰，每段 +12 基礎分（同花紋相鄰不加分）。
 
 3. 停手或硬塞博弈（裂痕上限）：
@@ -675,11 +768,10 @@ func _build_help_overlay() -> void:
    • 第 4 片起，每多放 1 片額外 +0.25× 風險倍率！
    • 滿 2 片即可隨時按【封框結算】安全入袋；若裂痕超過上限，畫作會「碎裂」，分數只剩 40%！
 
-4. 操作快捷鍵：
-   • 左鍵放置｜右鍵或 [R] 旋轉｜[F] 翻轉｜[F11] 全螢幕切換
-   • [C] 像素剪刀：啟動後點擊右側「當前碎塊」上的亮格，剪掉突出的像素！
-   • [Space] 封框結算｜[ESC] 暫停"""
-	v.add_child(body)
+4. 電腦與手機／平板操作：
+   • 電腦滑鼠：左鍵放置｜右鍵或 [R] 旋轉｜[F] 翻轉｜[C] 像素剪刀｜[Space] 封框｜[F11] 全螢幕
+   • 手機／平板觸控：在畫框上按住拖曳瞄準（自動微上移避免手指遮擋），接著「再次點擊預覽區」或按下【✓ 確認放置】即可落子！"""
+	help_scroll.add_child(body)
 
 	var b_close := Button.new()
 	b_close.text = "我明白了，開始創作！"
@@ -696,14 +788,14 @@ func _build_end_overlay() -> void:
 	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
 	end_overlay.add_child(cc)
 
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(520, 390)
-	cc.add_child(panel)
+	end_panel = PanelContainer.new()
+	end_panel.custom_minimum_size = Vector2(520, 390)
+	cc.add_child(end_panel)
 
 	var v := VBoxContainer.new()
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_theme_constant_override("separation", 14)
-	panel.add_child(v)
+	end_panel.add_child(v)
 
 	lbl_end_title = Label.new()
 	lbl_end_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -756,6 +848,7 @@ func _show_title() -> void:
 		lbl_title_record.text = "7 日獨立展覽挑戰・首次開展"
 
 func _start_new_run() -> void:
+	AudioManager.ensure_bgm_playing()
 	current_day_idx = 0
 	total_run_score = 0
 	best_canvas_score = 0
@@ -866,6 +959,8 @@ func _on_board_cell_clicked(origin: Vector2i) -> void:
 	# 推進隨機佇列：下一個方塊成為當前碎塊，並產生全新的下一個隨機方塊
 	current_piece = next_piece
 	next_piece = GameData.generate_random_piece(bonus_pieces)
+	if board_view.is_touch_device:
+		board_view.clear_preview()
 	_recompute_board_and_ui()
 
 	var center_pos := Vector2(origin) + Vector2(BoardModel.get_bounds_size(piece["cells"])) * 0.5
@@ -897,9 +992,14 @@ func _on_board_cell_clicked(origin: Vector2i) -> void:
 		lbl_hint_banner.add_theme_color_override("font_color", Color(1.0, 0.52, 0.42))
 
 func _on_hover_preview_changed(has_preview: bool, placement_info: Dictionary, preview_eval: Dictionary) -> void:
+	if btn_confirm_place != null:
+		btn_confirm_place.visible = touch_ui_visible or is_portrait
+		btn_confirm_place.disabled = not has_preview
 	if not has_preview:
-		lbl_score_preview.text = "移動滑鼠到畫框上預覽分數變化"
+		lbl_score_preview.text = "拖曳畫框瞄準落點預覽分數" if (touch_ui_visible or is_portrait) else "移動滑鼠到畫框上預覽分數變化"
 		lbl_score_preview.add_theme_color_override("font_color", Color(0.75, 0.72, 0.65))
+		if btn_confirm_place != null:
+			btn_confirm_place.text = "先點畫框瞄準"
 		return
 	var cur_s: int = int(current_eval.get("final_score", 0))
 	var nxt_s: int = int(preview_eval.get("final_score", 0))
@@ -908,6 +1008,8 @@ func _on_hover_preview_changed(has_preview: bool, placement_info: Dictionary, pr
 	if bool(placement_info.get("would_shatter", false)):
 		lbl_score_preview.text = "⚠ 放置將超載碎裂！估值驟降至 %d" % nxt_s
 		lbl_score_preview.add_theme_color_override("font_color", Color(1.0, 0.35, 0.32))
+		if btn_confirm_place != null:
+			btn_confirm_place.text = "⚠ 強制放置(碎裂)"
 	else:
 		var c_add: int = int(placement_info.get("new_cracks", 0))
 		var crack_note := ""
@@ -915,6 +1017,109 @@ func _on_hover_preview_changed(has_preview: bool, placement_info: Dictionary, pr
 			crack_note = "（金繼 +%d）" % c_add if owned_badges.has("kintsugi_master") else "（裂痕 +%d）" % c_add
 		lbl_score_preview.text = "放置預估：%d → %d（%s%d）%s" % [cur_s, nxt_s, sign_str, delta, crack_note]
 		lbl_score_preview.add_theme_color_override("font_color", Color(0.58, 1.0, 0.72) if delta >= 0 else Color(1.0, 0.65, 0.45))
+		if btn_confirm_place != null:
+			btn_confirm_place.text = "✓ 確認放置"
+
+func _on_touch_mode_detected() -> void:
+	touch_ui_visible = true
+	if btn_confirm_place != null:
+		btn_confirm_place.visible = true
+	_refresh_hint_banner()
+
+func _on_viewport_resized() -> void:
+	_apply_responsive_layout()
+
+func _apply_responsive_layout() -> void:
+	if root_box == null:
+		return
+	var win_sz := Vector2(get_window().size)
+	if win_sz.x <= 10.0 or win_sz.y <= 10.0:
+		win_sz = get_viewport_rect().size
+	var portrait := win_sz.y > win_sz.x * 1.05
+	var root := get_tree().root
+	var target_scale := 1.0
+	if portrait:
+		# 讓直握手機／直向平板的邏輯寬度維持在約 700px，字體與觸控按鈕清晰好按
+		target_scale = 1.82
+	if absf(root.content_scale_factor - target_scale) > 0.02:
+		root.content_scale_factor = target_scale
+		call_deferred("_apply_responsive_layout")
+		return
+
+	is_portrait = portrait
+	var vp := get_viewport_rect().size
+	if vp.x <= 10.0 or vp.y <= 10.0:
+		vp = Vector2(1280, 720)
+
+	if is_portrait:
+		game_layer.add_theme_constant_override("margin_left", 10)
+		game_layer.add_theme_constant_override("margin_right", 10)
+		game_layer.add_theme_constant_override("margin_top", 8)
+		game_layer.add_theme_constant_override("margin_bottom", 8)
+		root_box.vertical = true
+		root_box.add_theme_constant_override("separation", 8)
+
+		# 頂部雙欄精簡 HUD
+		left_slot.custom_minimum_size = Vector2(0, 162)
+		left_slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		left_slot.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		left_v.vertical = false
+		score_slot.custom_minimum_size = Vector2(0, 138)
+		badge_section_v.visible = false
+
+		# 底部拇指操作區（並排顯示當前碎塊與下一個方塊）
+		right_slot.custom_minimum_size = Vector2(0, 290)
+		right_slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		right_slot.size_flags_vertical = Control.SIZE_SHRINK_END
+		cards_box.vertical = false
+		right_spacer.visible = false
+
+		# 計算手機螢幕上能容納的最大 20x20 畫框格寬
+		var avail_w := vp.x - 24.0
+		var avail_h := vp.y - 162.0 - 290.0 - 62.0
+		var best_cell := int(floor((minf(avail_w, avail_h) - float(BoardView.FRAME_PAD * 2)) / float(BoardModel.GRID_SIZE)))
+		board_view.set_cell_size(clampi(best_cell, 16, 36))
+	else:
+		game_layer.add_theme_constant_override("margin_left", 18)
+		game_layer.add_theme_constant_override("margin_right", 18)
+		game_layer.add_theme_constant_override("margin_top", 14)
+		game_layer.add_theme_constant_override("margin_bottom", 14)
+		root_box.vertical = false
+		root_box.add_theme_constant_override("separation", 14)
+
+		left_slot.custom_minimum_size = Vector2(315, 0)
+		left_slot.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		left_slot.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		left_v.vertical = true
+		score_slot.custom_minimum_size = Vector2(0, 148)
+		badge_section_v.visible = true
+
+		right_slot.custom_minimum_size = Vector2(268, 0)
+		right_slot.size_flags_horizontal = Control.SIZE_SHRINK_END
+		right_slot.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		cards_box.vertical = true
+		right_spacer.visible = true
+
+		var avail_w := vp.x - 315.0 - 268.0 - 72.0
+		var avail_h := vp.y - 68.0
+		var best_cell := int(floor((minf(avail_w, avail_h) - float(BoardView.FRAME_PAD * 2)) / float(BoardModel.GRID_SIZE)))
+		board_view.set_cell_size(clampi(best_cell, 18, 30))
+
+	if btn_confirm_place != null:
+		btn_confirm_place.visible = touch_ui_visible or is_portrait
+
+	# 讓所有彈出面板自動適配手機／平板螢幕寬高，不超出邊界
+	_clamp_panel(title_panel, 640.0, 480.0, vp)
+	_clamp_panel(shop_panel, 940.0, 620.0, vp)
+	_clamp_panel(scoring_panel, 540.0, 480.0, vp)
+	_clamp_panel(pause_panel, 360.0, 340.0, vp)
+	_clamp_panel(help_panel, 680.0, 520.0, vp)
+	_clamp_panel(end_panel, 520.0, 390.0, vp)
+
+func _clamp_panel(p: PanelContainer, max_w: float, max_h: float, vp: Vector2) -> void:
+	if p == null:
+		return
+	p.custom_minimum_size = Vector2(minf(max_w, vp.x - 24.0), minf(max_h, vp.y - 24.0))
 
 func _on_seal_pressed() -> void:
 	if state != ScreenState.PLAYING or paused or board == null or board.pieces_placed < 2:
@@ -1019,11 +1224,14 @@ func _refresh_badge_grid() -> void:
 
 func _refresh_hint_banner() -> void:
 	if scissors_active:
-		lbl_hint_banner.text = "✂ 剪刀模式：請點擊右側「當前隨機碎塊」上的青色高亮像素將其剪除！"
+		lbl_hint_banner.text = "✂ 剪刀模式：點擊「當前隨機碎塊」上的青色高亮格即可剪除！"
 		lbl_hint_banner.add_theme_color_override("font_color", Color(0.45, 1.0, 0.92))
 	elif board.pieces_placed >= 3:
-		lbl_hint_banner.text = "第 %d 片起進入「加壓連放」高倍區！可隨時封框，或硬塞賭出更多留白！" % (board.pieces_placed + 1)
+		lbl_hint_banner.text = "第 %d 片起進入加壓高倍區！可封框入袋或硬塞圍出更多留白！" % (board.pieces_placed + 1)
 		lbl_hint_banner.add_theme_color_override("font_color", Color(0.98, 0.85, 0.48))
+	elif touch_ui_visible or is_portrait:
+		lbl_hint_banner.text = "拖曳畫框瞄準落點 → 再點預覽區或按「✓ 確認放置」落子"
+		lbl_hint_banner.add_theme_color_override("font_color", Color(0.88, 0.84, 0.76))
 	else:
 		lbl_hint_banner.text = "左鍵放置｜右鍵或 [R] 旋轉｜[F] 翻轉｜試著圍出封閉的「留白空洞」"
 		lbl_hint_banner.add_theme_color_override("font_color", Color(0.88, 0.84, 0.76))

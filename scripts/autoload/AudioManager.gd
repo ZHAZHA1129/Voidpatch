@@ -52,9 +52,13 @@ func set_muted(value: bool) -> void:
 		if bgm_player.playing:
 			bgm_player.stop()
 	else:
-		if bgm_player.stream != null and not bgm_player.playing:
-			if not DisplayServer.get_name().to_lower().contains("headless"):
-				bgm_player.play()
+		ensure_bgm_playing()
+
+func ensure_bgm_playing() -> void:
+	if muted or bgm_player == null or bgm_player.stream == null:
+		return
+	if not bgm_player.playing and not DisplayServer.get_name().to_lower().contains("headless"):
+		bgm_player.play()
 
 func play_sfx(sfx_name: String, pitch_scale: float = 1.0, volume_db: float = -3.0) -> void:
 	if muted:

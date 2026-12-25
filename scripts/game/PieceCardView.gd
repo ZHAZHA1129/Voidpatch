@@ -27,11 +27,11 @@ func setup_role(data: Dictionary, p_role: String = "current", p_scissors_mode: b
 
 func _apply_min_size() -> void:
 	if role_mode == "current":
-		custom_minimum_size = Vector2(225, 134)
+		custom_minimum_size = Vector2(210, 126)
 	elif role_mode == "next":
-		custom_minimum_size = Vector2(225, 124)
+		custom_minimum_size = Vector2(210, 118)
 	else:
-		custom_minimum_size = Vector2(190, 114)
+		custom_minimum_size = Vector2(184, 110)
 
 func _on_mouse_exited() -> void:
 	hovered_cell = Vector2i(-1, -1)
@@ -39,6 +39,15 @@ func _on_mouse_exited() -> void:
 
 func _gui_input(event: InputEvent) -> void:
 	if piece_data.is_empty() or not scissors_mode:
+		return
+	if event is InputEventScreenTouch and event.pressed:
+		var t_target := _local_to_cell(event.position)
+		var t_cells: Array[Vector2i] = piece_data["cells"]
+		if BoardModel.can_snip_cell(t_cells, t_target):
+			cell_snipped.emit(t_target)
+		accept_event()
+		return
+	if event.device == InputEvent.DEVICE_ID_EMULATION:
 		return
 	if event is InputEventMouseMotion:
 		hovered_cell = _local_to_cell(event.position)
