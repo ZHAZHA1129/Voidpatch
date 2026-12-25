@@ -2,7 +2,7 @@ class_name VoidAnalyzer
 extends RefCounted
 ## Flood-Fill 封閉留白空洞偵測與異質接縫分析器
 
-const MAX_SCORABLE_VOID_SIZE := 18
+const MAX_SCORABLE_VOID_SIZE := 24
 const DIRS := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 
 static func analyze(board: BoardModel) -> Dictionary:

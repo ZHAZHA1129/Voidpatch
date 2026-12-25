@@ -7,10 +7,10 @@ signal cell_clicked(origin: Vector2i)
 signal right_clicked()
 signal hover_preview_changed(has_preview: bool, placement_info: Dictionary, preview_eval: Dictionary)
 
-const CELL_SIZE := 46
-const FRAME_PAD := 18
-const BOARD_PX := BoardModel.GRID_SIZE * CELL_SIZE # 460
-const TOTAL_PX := BOARD_PX + FRAME_PAD * 2         # 496
+const CELL_SIZE := 28
+const FRAME_PAD := 16
+const BOARD_PX := BoardModel.GRID_SIZE * CELL_SIZE # 560
+const TOTAL_PX := BOARD_PX + FRAME_PAD * 2         # 592
 
 var board: BoardModel = null
 var active_badges: Array[String] = []
@@ -231,15 +231,15 @@ func _draw() -> void:
 			var ink := Color(0.10, 0.08, 0.07, 0.95)
 			var hi := Color(1.0, 0.96, 0.88, 0.28)
 			if not _same_piece(pos + Vector2i(0, -1), uid):
-				draw_line(r.position, Vector2(r.end.x, r.position.y), ink, 3.0)
-				draw_line(r.position + Vector2(2, 3), Vector2(r.end.x - 2, r.position.y + 3), hi, 1.5)
+				draw_line(r.position, Vector2(r.end.x, r.position.y), ink, 2.0)
+				draw_line(r.position + Vector2(1, 2), Vector2(r.end.x - 1, r.position.y + 2), hi, 1.0)
 			if not _same_piece(pos + Vector2i(0, 1), uid):
-				draw_line(Vector2(r.position.x, r.end.y), r.end, ink, 3.0)
+				draw_line(Vector2(r.position.x, r.end.y), r.end, ink, 2.0)
 			if not _same_piece(pos + Vector2i(-1, 0), uid):
-				draw_line(r.position, Vector2(r.position.x, r.end.y), ink, 3.0)
-				draw_line(r.position + Vector2(3, 2), Vector2(r.position.x + 3, r.end.y - 2), hi, 1.5)
+				draw_line(r.position, Vector2(r.position.x, r.end.y), ink, 2.0)
+				draw_line(r.position + Vector2(2, 1), Vector2(r.position.x + 2, r.end.y - 1), hi, 1.0)
 			if not _same_piece(pos + Vector2i(1, 0), uid):
-				draw_line(Vector2(r.end.x, r.position.y), r.end, ink, 3.0)
+				draw_line(Vector2(r.end.x, r.position.y), r.end, ink, 2.0)
 
 			# 裂痕／金繼疊層
 			if int(c["crack_count"]) > 0 and crack_tex != null:
@@ -254,14 +254,14 @@ func _draw() -> void:
 		var ra := _cell_rect(a, offset)
 		if b.x > a.x:
 			var xline := ra.end.x
-			for s_i in range(4):
-				var sy := ra.position.y + 6.0 + float(s_i) * 10.0
-				draw_rect(Rect2(xline - 2.0, sy, 4.0, 5.0), seam_col, true)
+			for s_i in range(3):
+				var sy := ra.position.y + 3.0 + float(s_i) * 8.0
+				draw_rect(Rect2(xline - 1.5, sy, 3.0, 4.0), seam_col, true)
 		elif b.y > a.y:
 			var yline := ra.end.y
-			for s_i in range(4):
-				var sx := ra.position.x + 6.0 + float(s_i) * 10.0
-				draw_rect(Rect2(sx, yline - 2.0, 5.0, 4.0), seam_col, true)
+			for s_i in range(3):
+				var sx := ra.position.x + 3.0 + float(s_i) * 8.0
+				draw_rect(Rect2(sx, yline - 1.5, 4.0, 3.0), seam_col, true)
 
 	# 6. 滑鼠懸停即時預覽（含「即將圍出的新留白空洞」高亮！）
 	if input_enabled and hover_valid and not selected_piece.is_empty():
@@ -309,11 +309,11 @@ func _draw() -> void:
 				tag = "過大"
 				bg = Color(0.20, 0.18, 0.16, 0.75)
 				fg = Color(0.78, 0.74, 0.68, 0.9)
-			var tsize := font.get_string_size(tag, HORIZONTAL_ALIGNMENT_CENTER, -1, 12)
-			var pill := Rect2(center_px - tsize * 0.5 - Vector2(5, 3), tsize + Vector2(10, 6))
+			var tsize := font.get_string_size(tag, HORIZONTAL_ALIGNMENT_CENTER, -1, 11)
+			var pill := Rect2(center_px - tsize * 0.5 - Vector2(4, 2), tsize + Vector2(8, 4))
 			draw_rect(pill, bg, true)
 			draw_rect(pill, fg * Color(1, 1, 1, 0.65), false, 1.0)
-			draw_string(font, Vector2(pill.position.x + 5, pill.end.y - 4), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, fg)
+			draw_string(font, Vector2(pill.position.x + 4, pill.end.y - 3), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, fg)
 
 	# 8. 落款印章特效
 	if stamp_alpha > 0.01:

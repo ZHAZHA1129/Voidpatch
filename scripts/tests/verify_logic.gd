@@ -66,18 +66,28 @@ func _init() -> void:
 		push_error("FAIL: salvage_dealer should increase shattered score")
 		failures += 1
 
-	# 5. 測試 7 格大型留白、細長裂隙與過大空域分類
+	# 5. 測試 20x20 棋盤、2 格剪刀與細長裂隙
+	if BoardModel.GRID_SIZE != 20:
+		push_error("FAIL: expected 20x20 grid, got " + str(BoardModel.GRID_SIZE))
+		failures += 1
+	if not BoardModel.can_snip_cell([Vector2i(0,0), Vector2i(1,0)], Vector2i(1,0)):
+		push_error("FAIL: 2-cell piece should be snippable down to 1 cell")
+		failures += 1
+	if BoardModel.can_snip_cell([Vector2i(0,0)], Vector2i(0,0)):
+		push_error("FAIL: 1-cell piece should NOT be snippable")
+		failures += 1
+
 	var b2 := BoardModel.new(5)
-	# 在 (1,1)~(5,3) 圍出 3x1 細長裂隙：(2,2),(3,2),(4,2)
+	# 在 (12,12)~(16,14) 圍出 3x1 細長裂隙：(13,13),(14,13),(15,13)
 	var slit_ring: Array[Vector2i] = [
-		Vector2i(1,1), Vector2i(2,1), Vector2i(3,1), Vector2i(4,1), Vector2i(5,1),
-		Vector2i(1,2), Vector2i(5,2),
-		Vector2i(1,3), Vector2i(2,3), Vector2i(3,3), Vector2i(4,3), Vector2i(5,3),
+		Vector2i(12,12), Vector2i(13,12), Vector2i(14,12), Vector2i(15,12), Vector2i(16,12),
+		Vector2i(12,13), Vector2i(16,13),
+		Vector2i(12,14), Vector2i(13,14), Vector2i(14,14), Vector2i(15,14), Vector2i(16,14),
 	]
 	b2.place_piece(slit_ring, Vector2i(0, 0), "moss_wave")
 	var a2 := VoidAnalyzer.analyze(b2)
 	if a2["voids"].size() != 1 or a2["voids"][0]["kind"] != "slit":
-		push_error("FAIL: expected 1 slit void, got: " + str(a2["voids"]))
+		push_error("FAIL: expected 1 slit void on 20x20 board, got: " + str(a2["voids"]))
 		failures += 1
 
 	if failures == 0:

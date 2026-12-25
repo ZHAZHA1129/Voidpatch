@@ -154,10 +154,12 @@ static func evaluate(board: BoardModel, badges: Array[String], shattered: bool =
 			"kind": "xmult",
 		})
 
-	if has_dense and occupied >= 50:
+	var total_cells := BoardModel.GRID_SIZE * BoardModel.GRID_SIZE
+	var coverage_pct := int(round(float(occupied) * 100.0 / float(total_cells)))
+	if has_dense and coverage_pct >= 25:
 		mult *= 1.40
 		steps.append({
-			"label": "滿框壓迫觸發（覆蓋 %d%%）" % occupied,
+			"label": "滿框壓迫觸發（覆蓋 %d%%）" % coverage_pct,
 			"value_text": "總倍率 ×1.40",
 			"kind": "xmult",
 		})

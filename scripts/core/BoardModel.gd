@@ -3,7 +3,7 @@ extends RefCounted
 ## 10x10 像素畫框核心狀態模型
 ## 負責碎塊旋轉、翻轉、剪裁連通性檢查、放置與裂痕計算。
 
-const GRID_SIZE := 10
+const GRID_SIZE := 20
 const BASE_MAX_CRACKS := 3
 
 var grid: Array = [] # grid[y][x] = null 或 Dictionary{piece_uid, texture_id, crack_count, depth}
@@ -195,7 +195,7 @@ static func are_cells_connected(cells: Array[Vector2i]) -> bool:
 	return visited.size() == cells.size()
 
 static func can_snip_cell(cells: Array[Vector2i], target: Vector2i) -> bool:
-	if cells.size() < 4:
+	if cells.size() < 2:
 		return false
 	var remaining: Array[Vector2i] = []
 	var found := false

@@ -144,21 +144,81 @@ func get_common_textures() -> Array:
 			out.append(t)
 	return out
 
-func create_starting_deck() -> Array:
-	var deck: Array = []
-	var commons := get_common_shapes()
+func generate_random_piece(bonus_pieces: Array = []) -> Dictionary:
+	# 若玩家在商店購入稀有碎塊，有一定機率抽中商店收藏的強化碎塊
+	if not bonus_pieces.is_empty():
+		var bonus_chance := minf(0.45, 0.14 + float(bonus_pieces.size()) * 0.07)
+		if randf() < bonus_chance:
+			var pick: Dictionary = bonus_pieces[randi() % bonus_pieces.size()]
+			return _randomize_orientation(pick)
+
+	# 隨機決定方塊大小（1 格到 5 格全涵蓋，權重偏向有趣的 3~5 格同時保留 1~2 格精準補位！）
+	var roll := randf()
+	var target_size := 5
+	if roll < 0.10:
+		target_size = 1
+	elif roll < 0.24:
+		target_size = 2
+	elif roll < 0.44:
+		target_size = 3
+	elif roll < 0.70:
+		target_size = 4
+	else:
+		target_size = 5
+
+	var pool: Array = []
+	for s in shapes_list:
+		if s.get("rarity", "common") == "common" and int(s.get("size_group", 0)) == target_size:
+			pool.append(s)
+
 	var common_tex := get_common_textures()
-	var idx := 0
-	for s in commons:
-		var tex_id: String = common_tex[idx % common_tex.size()]["id"]
-		deck.append(_make_piece_dict(s, tex_id))
-		idx += 1
-	# 再補 5 張多樣組合，讓起始牌庫為 15 張
-	for i in range(5):
-		var s: Dictionary = commons[(i * 2 + 1) % commons.size()]
-		var tex_id: String = common_tex[(i + 2) % common_tex.size()]["id"]
-		deck.append(_make_piece_dict(s, tex_id))
-	return deck
+	var tex_id: String = common_tex[randi() % common_tex.size()]["id"]
+
+	var piece: Dictionary
+	if not pool.is_empty():
+		var chosen: Dictionary = pool[randi() % pool.size()]
+		piece = _make_piece_dict(chosen, tex_id)
+	else:
+		# 保底：即時隨機漫步生成 1~5 格連通不規則碎塊
+		var cells := _generate_random_walk_cells(target_size)
+		piece = {
+			"shape_id": "proc_%d" % target_size,
+			"name": "%d 格隨機碎塊" % target_size,
+			"texture_id": tex_id,
+			"cells": cells,
+			"rarity": "common",
+		}
+	return _randomize_orientation(piece)
+
+func _randomize_orientation(piece: Dictionary) -> Dictionary:
+	var cells_copy: Array[Vector2i] = []
+	for c in piece["cells"]:
+		cells_copy.append(Vector2i(c.x, c.y))
+	if randf() < 0.5:
+		cells_copy = BoardModel.flip_cells_h(cells_copy)
+	var rots := randi() % 4
+	for _i in range(rots):
+		cells_copy = BoardModel.rotate_cells_cw(cells_copy)
+	return {
+		"shape_id": piece["shape_id"],
+		"name": piece["name"],
+		"texture_id": piece["texture_id"],
+		"cells": cells_copy,
+		"rarity": piece.get("rarity", "common"),
+	}
+
+func _generate_random_walk_cells(count: int) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = [Vector2i(0, 0)]
+	var dirs := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+	while cells.size() < count:
+		var base: Vector2i = cells[randi() % cells.size()]
+		var nxt: Vector2i = base + dirs[randi() % dirs.size()]
+		if not cells.has(nxt):
+			cells.append(nxt)
+	return BoardModel.normalize_cells(cells)
+
+func create_starting_deck() -> Array:
+	return []
 
 func make_custom_piece(shape_dict: Dictionary, texture_id: String) -> Dictionary:
 	return _make_piece_dict(shape_dict, texture_id)

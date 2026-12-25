@@ -81,7 +81,7 @@
       "id": "dense_tension",
       "name": "滿框壓迫",
       "cost": 6,
-      "desc": "封框時畫布覆蓋率達 50% 以上，總倍率額外 ×1.4",
+      "desc": "封框時畫布覆蓋率達 25% 以上，總倍率額外 ×1.4",
       "icon_path": "res://assets/icons/badge_dense.png"
     }
   ]

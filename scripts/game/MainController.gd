@@ -19,13 +19,12 @@ var total_voids_created: int = 0
 var attempts_left: int = 2
 var gold: int = 0
 var owned_badges: Array[String] = []
-var master_deck: Array = []
+var bonus_pieces: Array = []
 
 # 單幅畫作狀態
 var board: BoardModel = null
-var draw_pile: Array = []
-var hand: Array = [] # 3 張碎塊
-var selected_hand_idx: int = 0
+var current_piece: Dictionary = {}
+var next_piece: Dictionary = {}
 var snips_left: int = 1
 var scissors_active: bool = false
 var current_eval: Dictionary = {}
@@ -54,7 +53,8 @@ var end_overlay: Control
 
 var lbl_title_record: Label
 var board_view: BoardView
-var hand_cards: Array[PieceCardView] = []
+var current_card: PieceCardView
+var next_card: PieceCardView
 var lbl_day_title: Label
 var lbl_day_sub: Label
 var bar_day_progress: ProgressBar
@@ -119,12 +119,6 @@ func _unhandled_input(event: InputEvent) -> void:
 				_flip_selected()
 			elif event.keycode == KEY_C:
 				_toggle_scissors()
-			elif event.keycode == KEY_1:
-				_select_hand(0)
-			elif event.keycode == KEY_2:
-				_select_hand(1)
-			elif event.keycode == KEY_3:
-				_select_hand(2)
 			elif event.keycode == KEY_SPACE:
 				if board != null and board.pieces_placed >= 2:
 					_on_seal_pressed()
@@ -234,7 +228,7 @@ func _build_game_ui() -> void:
 
 	# --- 左欄：展覽進度、即時算分、裂痕、徽章 ---
 	var left_panel := PanelContainer.new()
-	left_panel.custom_minimum_size = Vector2(330, 0)
+	left_panel.custom_minimum_size = Vector2(310, 0)
 	left_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root_hbox.add_child(left_panel)
 
@@ -344,7 +338,7 @@ func _build_game_ui() -> void:
 	board_view.hover_preview_changed.connect(_on_hover_preview_changed)
 	board_center.add_child(board_view)
 
-	# --- 右欄：3 張手牌碎塊與工具操作 ---
+	# --- 右欄：當前碎塊、下一個方塊預告與工具操作 ---
 	var right_panel := PanelContainer.new()
 	right_panel.custom_minimum_size = Vector2(265, 0)
 	right_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -354,19 +348,24 @@ func _build_game_ui() -> void:
 	right_v.add_theme_constant_override("separation", 8)
 	right_panel.add_child(right_v)
 
-	var hand_head := Label.new()
-	hand_head.text = "手牌不規則碎塊［快捷鍵 1/2/3］"
-	hand_head.add_theme_font_size_override("font_size", 14)
-	hand_head.add_theme_color_override("font_color", Color(0.95, 0.86, 0.62))
-	right_v.add_child(hand_head)
+	var cur_head := Label.new()
+	cur_head.text = "當前隨機碎塊（1～5 格）"
+	cur_head.add_theme_font_size_override("font_size", 14)
+	cur_head.add_theme_color_override("font_color", Color(0.98, 0.86, 0.56))
+	right_v.add_child(cur_head)
 
-	hand_cards.clear()
-	for i in range(3):
-		var cv := PieceCardView.new()
-		cv.card_selected.connect(_select_hand)
-		cv.cell_snipped.connect(_on_card_cell_snipped)
-		right_v.add_child(cv)
-		hand_cards.append(cv)
+	current_card = PieceCardView.new()
+	current_card.cell_snipped.connect(_on_card_cell_snipped)
+	right_v.add_child(current_card)
+
+	var nxt_head := Label.new()
+	nxt_head.text = "下一個方塊（不可切換）"
+	nxt_head.add_theme_font_size_override("font_size", 14)
+	nxt_head.add_theme_color_override("font_color", Color(0.62, 0.88, 0.88))
+	right_v.add_child(nxt_head)
+
+	next_card = PieceCardView.new()
+	right_v.add_child(next_card)
 
 	var tools_row := HBoxContainer.new()
 	tools_row.add_theme_constant_override("separation", 6)
@@ -460,7 +459,7 @@ func _build_shop_ui() -> void:
 	v.add_child(hbox_shop_badges)
 
 	var p_sec := Label.new()
-	p_sec.text = "【稀有不規則碎塊】（加入你的牌庫，更容易圍出高倍率空洞）"
+	p_sec.text = "【稀有不規則碎塊】（加入隨機生成池，更容易圍出高倍率空洞）"
 	p_sec.add_theme_font_size_override("font_size", 15)
 	v.add_child(p_sec)
 
@@ -625,24 +624,25 @@ func _build_help_overlay() -> void:
 	var body := Label.new()
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_theme_font_size_override("font_size", 15)
-	body.text = """1. 核心反直覺規則：不要把畫框填滿，要刻意「圍出封閉留白空洞」！
+	body.text = """1. 核心反直覺規則（20×20 畫框）：不要填滿，要刻意「圍出封閉留白空洞」！
    • 孤島小窗（1 格完全包圍空洞）：+0.60× 倍率
    • 細長裂隙（2~4 格寬度 1 的裂縫）：+0.50× 倍率
    • 異形孔洞（2~6 格非矩形不規則洞）：+0.45× 倍率
-   • 畫中留白（7~18 格大型空洞）：+0.35× 倍率（超過 18 格不計）
+   • 畫中留白（7~24 格大型空洞）：+0.35× 倍率（超過 24 格不計）
    • 同時圍出 3 個以上獨立空洞，額外觸發「多洞交響 +0.50×」！
 
-2. 異質接縫張力分：
+2. 隨機 1～5 格碎塊流與異質接縫：
+   • 每塊碎塊皆由 1～5 格隨機形狀與花紋生成，無法選牌，右側僅預告「下一個方塊」。
    • 兩種「不同花紋」的碎塊邊緣相鄰，每段 +12 基礎分（同花紋相鄰不加分）。
 
 3. 停手或硬塞博弈（裂痕上限）：
-   • 碎塊可以重疊蓋在舊碎塊上，但每重疊 1 格會產生 1 處裂痕（每處 -15 分）。
+   • 碎塊可重疊蓋在舊碎塊上，但每重疊 1 格會產生 1 處裂痕（每處 -15 分）。
    • 第 4 片起，每多放 1 片額外 +0.25× 風險倍率！
    • 滿 2 片即可隨時按【封框結算】安全入袋；若裂痕超過上限，畫作會「碎裂」，分數只剩 40%！
 
 4. 操作快捷鍵：
-   • 左鍵放置｜右鍵或 [R] 旋轉｜[F] 翻轉｜[1/2/3] 切換手牌
-   • [C] 像素剪刀：啟動後點擊右側選取卡片上的亮格，直接剪掉突出的像素！
+   • 左鍵放置｜右鍵或 [R] 旋轉｜[F] 翻轉｜[F11] 全螢幕切換
+   • [C] 像素剪刀：啟動後點擊右側「當前碎塊」上的亮格，剪掉突出的像素！
    • [Space] 封框結算｜[ESC] 暫停"""
 	v.add_child(body)
 
@@ -727,7 +727,7 @@ func _start_new_run() -> void:
 	total_voids_created = 0
 	gold = 3
 	owned_badges.clear()
-	master_deck = GameData.create_starting_deck()
+	bonus_pieces.clear()
 	_start_exhibition_day()
 
 func _get_current_exhibition() -> Dictionary:
@@ -755,16 +755,9 @@ func _start_new_canvas() -> void:
 	board_view.clear_stamp()
 	board_view.input_enabled = true
 
-	# 洗牌並抽出 3 張初始手牌
-	draw_pile.clear()
-	for p in master_deck:
-		draw_pile.append(_clone_piece(p))
-	draw_pile.shuffle()
-
-	hand.clear()
-	for _i in range(3):
-		hand.append(_draw_one_piece())
-	selected_hand_idx = 0
+	# 隨機生成「當前碎塊」與「下一個方塊」預告
+	current_piece = GameData.generate_random_piece(bonus_pieces)
+	next_piece = GameData.generate_random_piece(bonus_pieces)
 
 	_recompute_board_and_ui()
 
@@ -780,44 +773,28 @@ func _clone_piece(p: Dictionary) -> Dictionary:
 		"rarity": p.get("rarity", "common"),
 	}
 
-func _draw_one_piece() -> Dictionary:
-	if draw_pile.is_empty():
-		for p in master_deck:
-			draw_pile.append(_clone_piece(p))
-		draw_pile.shuffle()
-	return draw_pile.pop_back()
-
 # ==============================================================================
 # 遊玩操作與放置邏輯
 # ==============================================================================
 
-func _select_hand(idx: int) -> void:
-	if idx < 0 or idx >= hand.size():
-		return
-	selected_hand_idx = idx
-	AudioManager.play_sfx("rotate", 1.15, -8.0)
-	_refresh_hand_ui()
-
 func _rotate_selected() -> void:
-	if state != ScreenState.PLAYING or paused or hand.is_empty():
+	if state != ScreenState.PLAYING or paused or current_piece.is_empty():
 		return
-	var p: Dictionary = hand[selected_hand_idx]
-	p["cells"] = BoardModel.rotate_cells_cw(p["cells"])
+	current_piece["cells"] = BoardModel.rotate_cells_cw(current_piece["cells"])
 	AudioManager.play_sfx("rotate", 1.0)
 	_refresh_hand_ui()
 
 func _flip_selected() -> void:
-	if state != ScreenState.PLAYING or paused or hand.is_empty():
+	if state != ScreenState.PLAYING or paused or current_piece.is_empty():
 		return
-	var p: Dictionary = hand[selected_hand_idx]
-	p["cells"] = BoardModel.flip_cells_h(p["cells"])
+	current_piece["cells"] = BoardModel.flip_cells_h(current_piece["cells"])
 	AudioManager.play_sfx("rotate", 0.85)
 	_refresh_hand_ui()
 
 func _toggle_scissors() -> void:
-	if state != ScreenState.PLAYING or paused:
+	if state != ScreenState.PLAYING or paused or current_piece.is_empty():
 		return
-	if snips_left <= 0:
+	if snips_left <= 0 or current_piece["cells"].size() < 2:
 		AudioManager.play_sfx("crack", 0.7, -6.0)
 		return
 	scissors_active = not scissors_active
@@ -825,13 +802,12 @@ func _toggle_scissors() -> void:
 	_refresh_hand_ui()
 	_refresh_hint_banner()
 
-func _on_card_cell_snipped(idx: int, cell: Vector2i) -> void:
-	if not scissors_active or snips_left <= 0 or idx != selected_hand_idx:
+func _on_card_cell_snipped(cell: Vector2i) -> void:
+	if not scissors_active or snips_left <= 0 or current_piece.is_empty():
 		return
-	var p: Dictionary = hand[idx]
-	if not BoardModel.can_snip_cell(p["cells"], cell):
+	if not BoardModel.can_snip_cell(current_piece["cells"], cell):
 		return
-	p["cells"] = BoardModel.snip_cell(p["cells"], cell)
+	current_piece["cells"] = BoardModel.snip_cell(current_piece["cells"], cell)
 	snips_left -= 1
 	scissors_active = false
 	AudioManager.play_sfx("snip", 1.0)
@@ -839,9 +815,9 @@ func _on_card_cell_snipped(idx: int, cell: Vector2i) -> void:
 	_refresh_hint_banner()
 
 func _on_board_cell_clicked(origin: Vector2i) -> void:
-	if state != ScreenState.PLAYING or paused or hand.is_empty():
+	if state != ScreenState.PLAYING or paused or current_piece.is_empty():
 		return
-	var piece: Dictionary = hand[selected_hand_idx]
+	var piece: Dictionary = current_piece
 	var prev_voids: int = int(current_eval.get("valid_void_count", 0))
 	var res := board.place_piece(piece["cells"], origin, String(piece["texture_id"]))
 	if not bool(res["placed"]):
@@ -852,8 +828,9 @@ func _on_board_cell_clicked(origin: Vector2i) -> void:
 	var shattered: bool = bool(res["shattered"])
 	var has_kintsugi := owned_badges.has("kintsugi_master")
 
-	# 抽補新手牌
-	hand[selected_hand_idx] = _draw_one_piece()
+	# 推進隨機佇列：下一個方塊成為當前碎塊，並產生全新的下一個隨機方塊
+	current_piece = next_piece
+	next_piece = GameData.generate_random_piece(bonus_pieces)
 	_recompute_board_and_ui()
 
 	var center_pos := Vector2(origin) + Vector2(BoardModel.get_bounds_size(piece["cells"])) * 0.5
@@ -881,9 +858,9 @@ func _on_board_cell_clicked(origin: Vector2i) -> void:
 		AudioManager.play_sfx("void_chime", 1.0 + 0.08 * float(new_voids - 1))
 		board_view.spawn_popup("圍出封閉留白！", center_pos + Vector2(0, -0.7), Color(0.45, 1.0, 0.92))
 
-	# 檢查手牌是否陷入完全無法安全放置的死局
-	if not board.has_any_safe_placement(hand) and snips_left <= 0:
-		lbl_hint_banner.text = "警告：目前手牌皆會超載碎裂！建議立即按【封框結算】保全分數！"
+	# 檢查當前碎塊是否完全無法安全放置
+	if not board.has_any_safe_placement([current_piece]) and snips_left <= 0:
+		lbl_hint_banner.text = "警告：當前碎塊已無法安全放入！建議立即按【封框結算】保全分數！"
 		lbl_hint_banner.add_theme_color_override("font_color", Color(1.0, 0.52, 0.42))
 
 func _on_hover_preview_changed(has_preview: bool, placement_info: Dictionary, preview_eval: Dictionary) -> void:
@@ -925,13 +902,12 @@ func _recompute_board_and_ui() -> void:
 	_refresh_hint_banner()
 
 func _refresh_hand_ui() -> void:
-	for i in range(hand_cards.size()):
-		var p: Dictionary = hand[i] if i < hand.size() else {}
-		hand_cards[i].setup(i, p, i == selected_hand_idx, scissors_active, false)
-	if selected_hand_idx < hand.size():
-		board_view.set_selected_piece(hand[selected_hand_idx])
+	current_card.setup_role(current_piece, "current", scissors_active)
+	next_card.setup_role(next_piece, "next", false)
+	board_view.set_selected_piece(current_piece)
+	var can_snip: bool = snips_left > 0 and not current_piece.is_empty() and (current_piece["cells"] as Array).size() >= 2
 	btn_scissors.text = "像素剪刀 [C]（剩 %d）%s" % [snips_left, "【剪裁中】" if scissors_active else ""]
-	btn_scissors.disabled = snips_left <= 0
+	btn_scissors.disabled = not can_snip
 
 func _refresh_left_hud() -> void:
 	var ex := _get_current_exhibition()
@@ -1010,7 +986,7 @@ func _refresh_badge_grid() -> void:
 
 func _refresh_hint_banner() -> void:
 	if scissors_active:
-		lbl_hint_banner.text = "✂ 剪刀模式：請點擊右側選取碎塊卡片上的「青色高亮像素」將其剪除！"
+		lbl_hint_banner.text = "✂ 剪刀模式：請點擊右側「當前隨機碎塊」上的青色高亮像素將其剪除！"
 		lbl_hint_banner.add_theme_color_override("font_color", Color(0.45, 1.0, 0.92))
 	elif board.pieces_placed >= 3:
 		lbl_hint_banner.text = "第 %d 片起進入「加壓連放」高倍區！可隨時封框，或硬塞賭出更多留白！" % (board.pieces_placed + 1)
@@ -1167,7 +1143,7 @@ func _roll_shop_inventory() -> void:
 
 func _refresh_shop_ui() -> void:
 	lbl_shop_header.text = "藝廊黑市商店  ｜  持有酬金：%d G" % gold
-	lbl_shop_owned.text = "已裝備徽章：%d / %d 枚  ｜  牌庫碎塊數：%d 片" % [owned_badges.size(), MAX_BADGES, master_deck.size()]
+	lbl_shop_owned.text = "已裝備徽章：%d / %d 枚  ｜  稀有隨機池加權：%d 片" % [owned_badges.size(), MAX_BADGES, bonus_pieces.size()]
 	btn_reroll.disabled = gold < REROLL_COST
 
 	for c in hbox_shop_badges.get_children():
@@ -1226,16 +1202,16 @@ func _refresh_shop_ui() -> void:
 		hbox_shop_pieces.add_child(box)
 
 		var pv := PieceCardView.new()
-		pv.setup(i, item["piece"], false, false, true)
+		pv.setup_role(item["piece"], "shop", false)
 		box.add_child(pv)
 
 		var btn := Button.new()
 		var cost := int(item["cost"])
 		if bool(item["sold"]):
-			btn.text = "已加入牌庫"
+			btn.text = "已加入隨機池"
 			btn.disabled = true
 		else:
-			btn.text = "收入牌庫（%d G）" % cost
+			btn.text = "加入隨機池（%d G）" % cost
 			btn.disabled = gold < cost
 			var idx_cap := i
 			btn.pressed.connect(func(): _buy_shop_piece(idx_cap))
@@ -1259,7 +1235,7 @@ func _buy_shop_piece(idx: int) -> void:
 	if bool(item["sold"]) or gold < cost:
 		return
 	gold -= cost
-	master_deck.append(_clone_piece(item["piece"]))
+	bonus_pieces.append(_clone_piece(item["piece"]))
 	item["sold"] = true
 	AudioManager.play_sfx("buy", 1.15)
 	_refresh_shop_ui()

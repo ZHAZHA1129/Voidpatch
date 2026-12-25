@@ -1,82 +1,33 @@
 {
   "shapes": [
-    {
-      "id": "c_claw",
-      "name": "殘月爪",
-      "rarity": "common",
-      "cells": [[0,0],[1,0],[2,0],[0,1],[0,2],[1,2]]
-    },
-    {
-      "id": "torn_arch",
-      "name": "裂拱門",
-      "rarity": "common",
-      "cells": [[0,0],[1,0],[2,0],[3,0],[0,1],[3,1],[0,2]]
-    },
-    {
-      "id": "jagged_hook",
-      "name": "鋸齒鉤",
-      "rarity": "common",
-      "cells": [[0,0],[1,0],[1,1],[2,1],[2,2],[1,2]]
-    },
-    {
-      "id": "fork_twig",
-      "name": "分岔枝",
-      "rarity": "common",
-      "cells": [[1,0],[0,1],[1,1],[2,1],[0,2],[2,2]]
-    },
-    {
-      "id": "step_scar",
-      "name": "階梯殘片",
-      "rarity": "common",
-      "cells": [[0,0],[1,0],[1,1],[2,1],[2,2],[3,2]]
-    },
-    {
-      "id": "hollow_u",
-      "name": "深凹槽",
-      "rarity": "common",
-      "cells": [[0,0],[2,0],[0,1],[2,1],[0,2],[1,2],[2,2]]
-    },
-    {
-      "id": "torn_banner",
-      "name": "撕裂旗角",
-      "rarity": "common",
-      "cells": [[0,0],[1,0],[2,0],[0,1],[1,1],[0,2]]
-    },
-    {
-      "id": "asym_cross",
-      "name": "偏心十字",
-      "rarity": "common",
-      "cells": [[1,0],[0,1],[1,1],[2,1],[3,1],[1,2]]
-    },
-    {
-      "id": "broken_l",
-      "name": "長柄折角",
-      "rarity": "common",
-      "cells": [[0,0],[0,1],[0,2],[0,3],[1,3],[2,3]]
-    },
-    {
-      "id": "zigzag_ribbon",
-      "name": "折紙帶",
-      "rarity": "common",
-      "cells": [[0,0],[1,0],[1,1],[1,2],[2,2],[2,3]]
-    },
-    {
-      "id": "pinhole_ring",
-      "name": "針孔殘環",
-      "rarity": "rare",
-      "cells": [[0,0],[1,0],[2,0],[0,1],[2,1],[0,2],[1,2]]
-    },
-    {
-      "id": "twin_pocket",
-      "name": "雙窗折翼",
-      "rarity": "rare",
-      "cells": [[0,0],[1,0],[2,0],[3,0],[0,1],[2,1],[4,0],[4,1]]
-    },
-    {
-      "id": "crown_shard",
-      "name": "碎冠片",
-      "rarity": "rare",
-      "cells": [[0,0],[2,0],[4,0],[0,1],[1,1],[2,1],[3,1],[4,1]]
-    }
+    { "id": "m1_dot", "name": "單點殘屑", "size_group": 1, "rarity": "common", "cells": [[0,0]] },
+
+    { "id": "d2_bar", "name": "雙格短條", "size_group": 2, "rarity": "common", "cells": [[0,0],[1,0]] },
+
+    { "id": "t3_line", "name": "三格細條", "size_group": 3, "rarity": "common", "cells": [[0,0],[1,0],[2,0]] },
+    { "id": "t3_corner", "name": "三格折角", "size_group": 3, "rarity": "common", "cells": [[0,0],[0,1],[1,1]] },
+
+    { "id": "q4_i", "name": "四格長條", "size_group": 4, "rarity": "common", "cells": [[0,0],[1,0],[2,0],[3,0]] },
+    { "id": "q4_o", "name": "四格方片", "size_group": 4, "rarity": "common", "cells": [[0,0],[1,0],[0,1],[1,1]] },
+    { "id": "q4_t", "name": "四格丁字", "size_group": 4, "rarity": "common", "cells": [[0,0],[1,0],[2,0],[1,1]] },
+    { "id": "q4_l", "name": "四格鉤角", "size_group": 4, "rarity": "common", "cells": [[0,0],[0,1],[0,2],[1,2]] },
+    { "id": "q4_s", "name": "四格錯階", "size_group": 4, "rarity": "common", "cells": [[1,0],[2,0],[0,1],[1,1]] },
+
+    { "id": "p5_f", "name": "五格畸枝", "size_group": 5, "rarity": "common", "cells": [[1,0],[2,0],[0,1],[1,1],[1,2]] },
+    { "id": "p5_i", "name": "五格長尺", "size_group": 5, "rarity": "common", "cells": [[0,0],[1,0],[2,0],[3,0],[4,0]] },
+    { "id": "p5_l", "name": "五格長鉤", "size_group": 5, "rarity": "common", "cells": [[0,0],[0,1],[0,2],[0,3],[1,3]] },
+    { "id": "p5_n", "name": "五格斷階", "size_group": 5, "rarity": "common", "cells": [[0,0],[1,0],[1,1],[2,1],[3,1]] },
+    { "id": "p5_p", "name": "五格殘旗", "size_group": 5, "rarity": "common", "cells": [[0,0],[1,0],[0,1],[1,1],[0,2]] },
+    { "id": "p5_t", "name": "五格大丁", "size_group": 5, "rarity": "common", "cells": [[0,0],[1,0],[2,0],[1,1],[1,2]] },
+    { "id": "p5_u", "name": "五格凹槽", "size_group": 5, "rarity": "common", "cells": [[0,0],[2,0],[0,1],[1,1],[2,1]] },
+    { "id": "p5_v", "name": "五格直角", "size_group": 5, "rarity": "common", "cells": [[0,0],[0,1],[0,2],[1,2],[2,2]] },
+    { "id": "p5_w", "name": "五格鋸齒", "size_group": 5, "rarity": "common", "cells": [[0,0],[0,1],[1,1],[1,2],[2,2]] },
+    { "id": "p5_x", "name": "五格十字", "size_group": 5, "rarity": "common", "cells": [[1,0],[0,1],[1,1],[2,1],[1,2]] },
+    { "id": "p5_y", "name": "五格側杈", "size_group": 5, "rarity": "common", "cells": [[0,0],[1,0],[2,0],[3,0],[1,1]] },
+    { "id": "p5_z", "name": "五格閃折", "size_group": 5, "rarity": "common", "cells": [[0,0],[1,0],[1,1],[1,2],[2,2]] },
+
+    { "id": "rare_u_pocket", "name": "深凹殘環", "size_group": 5, "rarity": "rare", "cells": [[0,0],[2,0],[0,1],[1,1],[2,1]] },
+    { "id": "rare_claw", "name": "金邊裂爪", "size_group": 5, "rarity": "rare", "cells": [[0,0],[1,0],[2,0],[0,1],[2,1]] },
+    { "id": "rare_pinhole_ring", "name": "針孔殘環", "size_group": 7, "rarity": "rare", "cells": [[0,0],[1,0],[2,0],[0,1],[2,1],[0,2],[1,2]] }
   ]
 }
