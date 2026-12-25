@@ -11,9 +11,10 @@ signal touch_mode_detected()
 
 const FRAME_PAD := 14
 
+var grid_size: int = BoardModel.DEFAULT_GRID_SIZE
 var cell_size: int = 28
-var board_px: int = BoardModel.GRID_SIZE * 28
-var total_px: int = BoardModel.GRID_SIZE * 28 + FRAME_PAD * 2
+var board_px: int = BoardModel.DEFAULT_GRID_SIZE * 28
+var total_px: int = BoardModel.DEFAULT_GRID_SIZE * 28 + FRAME_PAD * 2
 
 var board: BoardModel = null
 var active_badges: Array[String] = []
@@ -47,12 +48,16 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_exited.connect(_on_mouse_exited)
 
-func set_cell_size(px: int) -> void:
-	cell_size = clampi(px, 16, 40)
-	board_px = BoardModel.GRID_SIZE * cell_size
+func set_grid_and_cell_size(p_grid_size: int, px: int) -> void:
+	grid_size = clampi(p_grid_size, 10, 30)
+	cell_size = clampi(px, 12, 58)
+	board_px = grid_size * cell_size
 	total_px = board_px + FRAME_PAD * 2
 	custom_minimum_size = Vector2(total_px, total_px)
 	queue_redraw()
+
+func set_cell_size(px: int) -> void:
+	set_grid_and_cell_size(grid_size, px)
 
 func _process(delta: float) -> void:
 	pulse_time += delta
@@ -72,6 +77,8 @@ func _process(delta: float) -> void:
 
 func set_state(p_board: BoardModel, p_badges: Array[String], p_eval: Dictionary) -> void:
 	board = p_board
+	if board != null and board.grid_size != grid_size:
+		set_grid_and_cell_size(board.grid_size, cell_size)
 	active_badges = p_badges
 	current_eval = p_eval
 	_recompute_hover()
@@ -81,8 +88,8 @@ func set_selected_piece(piece: Dictionary) -> void:
 	selected_piece = piece
 	if hover_origin.x >= 0 and not selected_piece.is_empty():
 		var bsize := BoardModel.get_bounds_size(selected_piece["cells"])
-		hover_origin.x = clampi(hover_origin.x, 0, BoardModel.GRID_SIZE - bsize.x)
-		hover_origin.y = clampi(hover_origin.y, 0, BoardModel.GRID_SIZE - bsize.y)
+		hover_origin.x = clampi(hover_origin.x, 0, grid_size - bsize.x)
+		hover_origin.y = clampi(hover_origin.y, 0, grid_size - bsize.y)
 	_recompute_hover()
 	queue_redraw()
 
@@ -215,8 +222,8 @@ func _update_hover_from_local(local_pos: Vector2, use_touch_offset: bool) -> voi
 	var cells: Array[Vector2i] = selected_piece["cells"]
 	var bsize := BoardModel.get_bounds_size(cells)
 	var origin := Vector2i(gx - int(floor(float(bsize.x) * 0.5)), gy - int(floor(float(bsize.y) * 0.5)))
-	origin.x = clampi(origin.x, 0, BoardModel.GRID_SIZE - bsize.x)
-	origin.y = clampi(origin.y, 0, BoardModel.GRID_SIZE - bsize.y)
+	origin.x = clampi(origin.x, 0, grid_size - bsize.x)
+	origin.y = clampi(origin.y, 0, grid_size - bsize.y)
 
 	if not use_touch_offset:
 		var inside_board := local_pos.x >= FRAME_PAD and local_pos.x <= FRAME_PAD + board_px and local_pos.y >= FRAME_PAD and local_pos.y <= FRAME_PAD + board_px
@@ -272,13 +279,13 @@ func _draw() -> void:
 	# 2. 再生米紙畫布底紋
 	var paper_tex := GameData.get_tex("res://assets/textures/effects/paper_canvas.png")
 	if paper_tex != null:
-		for y in range(BoardModel.GRID_SIZE):
-			for x in range(BoardModel.GRID_SIZE):
+		for y in range(grid_size):
+			for x in range(grid_size):
 				draw_texture_rect(paper_tex, _cell_rect(Vector2i(x, y), offset), false)
 	else:
 		draw_rect(board_rect, Color(0.95, 0.91, 0.83, 1.0), true)
 
-	for i in range(1, BoardModel.GRID_SIZE):
+	for i in range(1, grid_size):
 		var px := offset.x + FRAME_PAD + i * cell_size
 		var py := offset.y + FRAME_PAD + i * cell_size
 		draw_line(Vector2(px, board_rect.position.y), Vector2(px, board_rect.end.y), Color(0.72, 0.66, 0.56, 0.35), 1.0)
@@ -308,8 +315,9 @@ func _draw() -> void:
 				draw_rect(_cell_rect(vc, offset), Color(0.45, 0.42, 0.38, 0.14), true)
 
 	# 4. 已放置的不規則像素碎塊＋撕裂感粗墨線輪廓
-	for y in range(BoardModel.GRID_SIZE):
-		for x in range(BoardModel.GRID_SIZE):
+	var ink_w := 1.5 if cell_size <= 20 else (2.0 if cell_size <= 36 else 2.5)
+	for y in range(grid_size):
+		for x in range(grid_size):
 			var c = board.grid[y][x]
 			if c == null:
 				continue
@@ -325,15 +333,15 @@ func _draw() -> void:
 			var ink := Color(0.10, 0.08, 0.07, 0.95)
 			var hi := Color(1.0, 0.96, 0.88, 0.28)
 			if not _same_piece(pos + Vector2i(0, -1), uid):
-				draw_line(r.position, Vector2(r.end.x, r.position.y), ink, 2.0)
+				draw_line(r.position, Vector2(r.end.x, r.position.y), ink, ink_w)
 				draw_line(r.position + Vector2(1, 2), Vector2(r.end.x - 1, r.position.y + 2), hi, 1.0)
 			if not _same_piece(pos + Vector2i(0, 1), uid):
-				draw_line(Vector2(r.position.x, r.end.y), r.end, ink, 2.0)
+				draw_line(Vector2(r.position.x, r.end.y), r.end, ink, ink_w)
 			if not _same_piece(pos + Vector2i(-1, 0), uid):
-				draw_line(r.position, Vector2(r.position.x, r.end.y), ink, 2.0)
+				draw_line(r.position, Vector2(r.position.x, r.end.y), ink, ink_w)
 				draw_line(r.position + Vector2(2, 1), Vector2(r.position.x + 2, r.end.y - 1), hi, 1.0)
 			if not _same_piece(pos + Vector2i(1, 0), uid):
-				draw_line(Vector2(r.end.x, r.position.y), r.end, ink, 2.0)
+				draw_line(Vector2(r.end.x, r.position.y), r.end, ink, ink_w)
 
 			if int(c["crack_count"]) > 0 and crack_tex != null:
 				draw_texture_rect(crack_tex, r, false)
@@ -341,19 +349,20 @@ func _draw() -> void:
 	# 5. 異質接縫閃光
 	var seams: Array = analysis.get("seam_edges", [])
 	var seam_col := Color(1.0, 0.86, 0.36, 0.72 + 0.25 * sin(pulse_time * 5.0))
-	var step_px := maxf(5.0, float(cell_size) / 3.4)
+	var dash_cnt := 2 if cell_size <= 20 else (3 if cell_size <= 36 else 4)
+	var step_px := float(cell_size) / float(dash_cnt + 0.5)
 	for edge in seams:
 		var a: Vector2i = edge["a"]
 		var b: Vector2i = edge["b"]
 		var ra := _cell_rect(a, offset)
 		if b.x > a.x:
 			var xline := ra.end.x
-			for s_i in range(3):
+			for s_i in range(dash_cnt):
 				var sy := ra.position.y + 3.0 + float(s_i) * step_px
 				draw_rect(Rect2(xline - 1.5, sy, 3.0, 4.0), seam_col, true)
 		elif b.y > a.y:
 			var yline := ra.end.y
-			for s_i in range(3):
+			for s_i in range(dash_cnt):
 				var sx := ra.position.x + 3.0 + float(s_i) * step_px
 				draw_rect(Rect2(sx, yline - 1.5, 4.0, 3.0), seam_col, true)
 
@@ -391,7 +400,7 @@ func _draw() -> void:
 	# 7. 已封閉留白空洞標籤
 	var font := get_theme_default_font()
 	if font != null:
-		var lbl_sz := 11 if cell_size >= 24 else 10
+		var lbl_sz := 9 if cell_size <= 20 else (11 if cell_size <= 34 else 13)
 		for v in voids:
 			var center_grid: Vector2 = v["center"]
 			var center_px := offset + Vector2(FRAME_PAD, FRAME_PAD) + (center_grid + Vector2(0.5, 0.5)) * float(cell_size)

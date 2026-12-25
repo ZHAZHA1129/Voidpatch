@@ -20,10 +20,11 @@ static func evaluate(board: BoardModel, badges: Array[String], shattered: bool =
 	var has_dense := badges.has("dense_tension")
 
 	# 1. 像素覆蓋基礎分
+	var n := board.grid_size
 	var cell_base := 0
 	var occupied := 0
-	for y in range(BoardModel.GRID_SIZE):
-		for x in range(BoardModel.GRID_SIZE):
+	for y in range(n):
+		for x in range(n):
 			var c = board.grid[y][x]
 			if c != null:
 				occupied += 1
@@ -154,7 +155,7 @@ static func evaluate(board: BoardModel, badges: Array[String], shattered: bool =
 			"kind": "xmult",
 		})
 
-	var total_cells := BoardModel.GRID_SIZE * BoardModel.GRID_SIZE
+	var total_cells := n * n
 	var coverage_pct := int(round(float(occupied) * 100.0 / float(total_cells)))
 	if has_dense and coverage_pct >= 25:
 		mult *= 1.40

@@ -12,6 +12,14 @@ var paused: bool = false
 var is_portrait: bool = false
 var touch_ui_visible: bool = false
 
+# 遊戲模式設定（畫框尺寸與倒數限時）
+var selected_grid_size: int = 20
+var selected_timer_sec: float = 0.0 # 0 = 基礎模式（無計時）；5 / 10 / 15 = 限時秒數
+var piece_time_left: float = 0.0
+var _last_warn_sec: int = -1
+var size_option_btns: Dictionary = {}  # int -> Button
+var timer_option_btns: Dictionary = {} # int -> Button
+
 # 單局進度狀態
 var current_day_idx: int = 0
 var day_score: int = 0
@@ -86,6 +94,9 @@ var lbl_score_preview: Label
 var lbl_void_summary: Label
 var lbl_cracks: Label
 var lbl_hint_banner: Label
+var timer_bar_slot: Control
+var bar_timer: ProgressBar
+var lbl_timer: Label
 var badge_grid: GridContainer
 var btn_scissors: Button
 var btn_confirm_place: Button
@@ -123,6 +134,15 @@ func _process(delta: float) -> void:
 		tally_timer -= delta
 		if tally_timer <= 0.0:
 			_reveal_next_tally_step()
+	if state == ScreenState.PLAYING and not paused and not help_overlay.visible and selected_timer_sec > 0.0 and board != null and not current_piece.is_empty():
+		piece_time_left = maxf(0.0, piece_time_left - delta)
+		_update_timer_ui()
+		var ceil_s := int(ceil(piece_time_left))
+		if ceil_s <= 3 and ceil_s >= 1 and ceil_s != _last_warn_sec:
+			_last_warn_sec = ceil_s
+			AudioManager.play_sfx("rotate", 1.35 + float(3 - ceil_s) * 0.12, -8.0)
+		if piece_time_left <= 0.0:
+			_on_piece_timer_timeout()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -174,17 +194,22 @@ func _build_title_ui() -> void:
 	add_child(title_layer)
 
 	title_panel = PanelContainer.new()
-	title_panel.custom_minimum_size = Vector2(640, 480)
+	title_panel.custom_minimum_size = Vector2(660, 560)
 	title_layer.add_child(title_panel)
 
+	var title_scroll := ScrollContainer.new()
+	title_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	title_panel.add_child(title_scroll)
+
 	var vbox := VBoxContainer.new()
+	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	vbox.add_theme_constant_override("separation", 16)
-	title_panel.add_child(vbox)
+	vbox.add_theme_constant_override("separation", 12)
+	title_scroll.add_child(vbox)
 
 	var icon_rect := TextureRect.new()
 	icon_rect.texture = GameData.get_tex("res://icon.png")
-	icon_rect.custom_minimum_size = Vector2(96, 96)
+	icon_rect.custom_minimum_size = Vector2(78, 78)
 	icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon_rect.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	vbox.add_child(icon_rect)
@@ -192,22 +217,82 @@ func _build_title_ui() -> void:
 	var title := Label.new()
 	title.text = "留白拼貼師  VOIDPATCH"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 36)
+	title.add_theme_font_size_override("font_size", 32)
 	title.add_theme_color_override("font_color", Color(0.98, 0.87, 0.56))
 	vbox.add_child(title)
 
 	var sub := Label.new()
-	sub.text = "拼圖不是為了填滿——\n用不規則像素碎塊圍出「封閉留白空洞」，在裂痕爆框前賭出傳世高分！"
+	sub.text = "拼圖不是為了填滿——用不規則像素碎塊圍出「封閉留白空洞」！\n選擇畫框尺寸與計時規則，開始你的展覽挑戰。"
+	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.add_theme_font_size_override("font_size", 16)
+	sub.add_theme_font_size_override("font_size", 14)
 	sub.add_theme_color_override("font_color", Color(0.84, 0.80, 0.72))
 	vbox.add_child(sub)
 
 	lbl_title_record = Label.new()
 	lbl_title_record.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lbl_title_record.add_theme_font_size_override("font_size", 14)
+	lbl_title_record.add_theme_font_size_override("font_size", 13)
 	lbl_title_record.add_theme_color_override("font_color", Color(0.55, 0.92, 0.86))
 	vbox.add_child(lbl_title_record)
+
+	# --- 模式選擇區：畫框尺寸 (10x10 / 20x20 / 30x30) + 放置限時 (基礎 / 5s / 10s / 15s) ---
+	var opt_panel := PanelContainer.new()
+	vbox.add_child(opt_panel)
+	var opt_v := VBoxContainer.new()
+	opt_v.add_theme_constant_override("separation", 8)
+	opt_panel.add_child(opt_v)
+
+	var sz_lbl := Label.new()
+	sz_lbl.text = "畫框尺寸選擇："
+	sz_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sz_lbl.add_theme_font_size_override("font_size", 14)
+	sz_lbl.add_theme_color_override("font_color", Color(0.96, 0.88, 0.65))
+	opt_v.add_child(sz_lbl)
+
+	var sz_row := HFlowContainer.new()
+	sz_row.alignment = FlowContainer.ALIGNMENT_CENTER
+	sz_row.add_theme_constant_override("h_separation", 8)
+	sz_row.add_theme_constant_override("v_separation", 6)
+	opt_v.add_child(sz_row)
+	size_option_btns.clear()
+	for sz in [10, 20, 30]:
+		var b := Button.new()
+		b.text = "%d×%d" % [sz, sz]
+		b.custom_minimum_size = Vector2(108, 38)
+		var sz_cap: int = sz
+		b.pressed.connect(func(): _set_grid_size_option(sz_cap))
+		sz_row.add_child(b)
+		size_option_btns[sz] = b
+
+	var tm_lbl := Label.new()
+	tm_lbl.text = "單片放置限時："
+	tm_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tm_lbl.add_theme_font_size_override("font_size", 14)
+	tm_lbl.add_theme_color_override("font_color", Color(0.96, 0.88, 0.65))
+	opt_v.add_child(tm_lbl)
+
+	var tm_row := HFlowContainer.new()
+	tm_row.alignment = FlowContainer.ALIGNMENT_CENTER
+	tm_row.add_theme_constant_override("h_separation", 8)
+	tm_row.add_theme_constant_override("v_separation", 6)
+	opt_v.add_child(tm_row)
+	timer_option_btns.clear()
+	var timer_defs := [
+		[0, "基礎模式(無計時)"],
+		[5, "5 秒限時"],
+		[10, "10 秒限時"],
+		[15, "15 秒限時"],
+	]
+	for td in timer_defs:
+		var sec_val: int = int(td[0])
+		var b := Button.new()
+		b.text = String(td[1])
+		b.custom_minimum_size = Vector2(120, 38)
+		b.pressed.connect(func(): _set_timer_option(sec_val))
+		tm_row.add_child(b)
+		timer_option_btns[sec_val] = b
+
+	_refresh_mode_selector_ui()
 
 	var btn_box := VBoxContainer.new()
 	btn_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -391,6 +476,30 @@ func _build_game_ui() -> void:
 	lbl_hint_banner.add_theme_font_size_override("font_size", 14)
 	lbl_hint_banner.add_theme_color_override("font_color", Color(0.92, 0.86, 0.74))
 	center_v.add_child(lbl_hint_banner)
+
+	# 倒數計時條（固定高度外殼，絕不牽動下方畫框位移）
+	timer_bar_slot = Control.new()
+	timer_bar_slot.custom_minimum_size = Vector2(0, 24)
+	timer_bar_slot.visible = false
+	center_v.add_child(timer_bar_slot)
+
+	var tm_h := HBoxContainer.new()
+	tm_h.set_anchors_preset(Control.PRESET_FULL_RECT)
+	tm_h.alignment = BoxContainer.ALIGNMENT_CENTER
+	tm_h.add_theme_constant_override("separation", 10)
+	timer_bar_slot.add_child(tm_h)
+
+	lbl_timer = Label.new()
+	lbl_timer.custom_minimum_size = Vector2(126, 22)
+	lbl_timer.add_theme_font_size_override("font_size", 14)
+	lbl_timer.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
+	tm_h.add_child(lbl_timer)
+
+	bar_timer = ProgressBar.new()
+	bar_timer.custom_minimum_size = Vector2(260, 18)
+	bar_timer.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bar_timer.show_percentage = false
+	tm_h.add_child(bar_timer)
 
 	var board_center := CenterContainer.new()
 	center_v.add_child(board_center)
@@ -752,15 +861,16 @@ func _build_help_overlay() -> void:
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_theme_font_size_override("font_size", 15)
-	body.text = """1. 核心反直覺規則（20×20 畫框）：不要填滿，要刻意「圍出封閉留白空洞」！
+	body.text = """1. 核心反直覺規則（可選 10×10 / 20×20 / 30×30）：不要填滿，要刻意「圍出封閉留白空洞」！
    • 孤島小窗（1 格完全包圍空洞）：+0.60× 倍率
    • 細長裂隙（2~4 格寬度 1 的裂縫）：+0.50× 倍率
    • 異形孔洞（2~6 格非矩形不規則洞）：+0.45× 倍率
-   • 畫中留白（7~24 格大型空洞）：+0.35× 倍率（超過 24 格不計）
+   • 畫中留白（大型封閉空洞）：+0.35× 倍率（10×10 上限 18 格、20×20 上限 24 格、30×30 上限 36 格）
    • 同時圍出 3 個以上獨立空洞，額外觸發「多洞交響 +0.50×」！
 
-2. 隨機 1～5 格碎塊流與異質接縫：
+2. 隨機 1～5 格碎塊流與限時模式：
    • 每塊碎塊皆由 1～5 格隨機形狀與花紋生成，無法選牌，右側／下方僅預告「下一個方塊」。
+   • 主選單可切換「基礎模式（無計時）」或「5 秒／10 秒／15 秒限時放置」；倒數歸零時會依目前瞄準處（或隨機空位）自動落子！
    • 兩種「不同花紋」的碎塊邊緣相鄰，每段 +12 基礎分（同花紋相鄰不加分）。
 
 3. 停手或硬塞博弈（裂痕上限）：
@@ -877,17 +987,81 @@ func _start_new_canvas() -> void:
 	game_layer.visible = true
 
 	var max_cracks := BoardModel.BASE_MAX_CRACKS + (2 if owned_badges.has("anti_crack_resin") else 0)
-	board = BoardModel.new(max_cracks)
+	board = BoardModel.new(max_cracks, selected_grid_size)
 	snips_left = 1 + (2 if owned_badges.has("sharp_scissors") else 0)
 	scissors_active = false
 	board_view.clear_stamp()
+	board_view.clear_preview()
 	board_view.input_enabled = true
+
+	# 初始化倒數計時條
+	_reset_piece_timer()
+	timer_bar_slot.visible = selected_timer_sec > 0.0
+	_apply_responsive_layout()
 
 	# 隨機生成「當前碎塊」與「下一個方塊」預告
 	current_piece = GameData.generate_random_piece(bonus_pieces)
 	next_piece = GameData.generate_random_piece(bonus_pieces)
 
 	_recompute_board_and_ui()
+
+func _set_grid_size_option(sz: int) -> void:
+	selected_grid_size = sz
+	AudioManager.play_sfx("rotate", 1.1, -6.0)
+	_refresh_mode_selector_ui()
+
+func _set_timer_option(sec_val: int) -> void:
+	selected_timer_sec = float(sec_val)
+	AudioManager.play_sfx("rotate", 1.25, -6.0)
+	_refresh_mode_selector_ui()
+
+func _refresh_mode_selector_ui() -> void:
+	for sz in size_option_btns.keys():
+		var b: Button = size_option_btns[sz]
+		var active: bool = (int(sz) == selected_grid_size)
+		b.text = ("★ %d×%d" % [sz, sz]) if active else ("%d×%d" % [sz, sz])
+		b.add_theme_color_override("font_color", Color(1.0, 0.90, 0.45) if active else Color(0.84, 0.80, 0.74))
+	var names := {0: "基礎(無計時)", 5: "5 秒限時", 10: "10 秒限時", 15: "15 秒限時"}
+	for sec_val in timer_option_btns.keys():
+		var b: Button = timer_option_btns[sec_val]
+		var active: bool = (int(sec_val) == int(selected_timer_sec))
+		b.text = ("★ " + String(names[sec_val])) if active else String(names[sec_val])
+		b.add_theme_color_override("font_color", Color(0.55, 1.0, 0.88) if active else Color(0.84, 0.80, 0.74))
+
+func _get_mode_tag() -> String:
+	var t_tag := "基礎模式" if selected_timer_sec <= 0.0 else ("%d秒限時" % int(selected_timer_sec))
+	return "%d×%d｜%s" % [selected_grid_size, selected_grid_size, t_tag]
+
+func _reset_piece_timer() -> void:
+	piece_time_left = selected_timer_sec
+	_last_warn_sec = -1
+	_update_timer_ui()
+
+func _update_timer_ui() -> void:
+	if timer_bar_slot == null or selected_timer_sec <= 0.0:
+		return
+	bar_timer.max_value = selected_timer_sec
+	bar_timer.value = piece_time_left
+	lbl_timer.text = "⏱ 剩餘：%.1f 秒" % piece_time_left
+	if piece_time_left <= 2.5:
+		lbl_timer.add_theme_color_override("font_color", Color(1.0, 0.35, 0.32))
+		bar_timer.modulate = Color(1.0, 0.40, 0.36)
+	elif piece_time_left <= selected_timer_sec * 0.45:
+		lbl_timer.add_theme_color_override("font_color", Color(1.0, 0.72, 0.32))
+		bar_timer.modulate = Color(1.0, 0.78, 0.38)
+	else:
+		lbl_timer.add_theme_color_override("font_color", Color(0.58, 0.98, 0.90))
+		bar_timer.modulate = Color(0.55, 0.96, 0.88)
+
+func _on_piece_timer_timeout() -> void:
+	if state != ScreenState.PLAYING or board == null or current_piece.is_empty():
+		return
+	var target_origin: Vector2i
+	if board_view.hover_valid:
+		target_origin = board_view.hover_origin
+	else:
+		target_origin = board.find_random_origin(current_piece["cells"], true)
+	_place_piece_at(target_origin, true)
 
 func _clone_piece(p: Dictionary) -> Dictionary:
 	var cells_copy: Array[Vector2i] = []
@@ -943,6 +1117,9 @@ func _on_card_cell_snipped(cell: Vector2i) -> void:
 	_refresh_hint_banner()
 
 func _on_board_cell_clicked(origin: Vector2i) -> void:
+	_place_piece_at(origin, false)
+
+func _place_piece_at(origin: Vector2i, auto_timed_out: bool) -> void:
 	if state != ScreenState.PLAYING or paused or current_piece.is_empty():
 		return
 	var piece: Dictionary = current_piece
@@ -956,15 +1133,19 @@ func _on_board_cell_clicked(origin: Vector2i) -> void:
 	var shattered: bool = bool(res["shattered"])
 	var has_kintsugi := owned_badges.has("kintsugi_master")
 
-	# 推進隨機佇列：下一個方塊成為當前碎塊，並產生全新的下一個隨機方塊
+	# 推進隨機佇列並重置限時倒數
 	current_piece = next_piece
 	next_piece = GameData.generate_random_piece(bonus_pieces)
+	_reset_piece_timer()
 	if board_view.is_touch_device:
 		board_view.clear_preview()
 	_recompute_board_and_ui()
 
 	var center_pos := Vector2(origin) + Vector2(BoardModel.get_bounds_size(piece["cells"])) * 0.5
 	var new_voids: int = int(current_eval.get("valid_void_count", 0))
+
+	if auto_timed_out:
+		board_view.spawn_popup("⏱ 時間到・自動落子！", center_pos + Vector2(0, -1.2), Color(1.0, 0.72, 0.32))
 
 	if shattered:
 		AudioManager.play_sfx("shatter", 1.0, 0.0)
@@ -1074,11 +1255,12 @@ func _apply_responsive_layout() -> void:
 		cards_box.vertical = false
 		right_spacer.visible = false
 
-		# 計算手機螢幕上能容納的最大 20x20 畫框格寬
+		# 計算手機螢幕上能容納的最大畫框格寬（支援 10x10 / 20x20 / 30x30）
+		var extra_timer_h := 30.0 if selected_timer_sec > 0.0 else 0.0
 		var avail_w := vp.x - 24.0
-		var avail_h := vp.y - 162.0 - 290.0 - 62.0
-		var best_cell := int(floor((minf(avail_w, avail_h) - float(BoardView.FRAME_PAD * 2)) / float(BoardModel.GRID_SIZE)))
-		board_view.set_cell_size(clampi(best_cell, 16, 36))
+		var avail_h := vp.y - 162.0 - 290.0 - 62.0 - extra_timer_h
+		var best_cell := int(floor((minf(avail_w, avail_h) - float(BoardView.FRAME_PAD * 2)) / float(selected_grid_size)))
+		board_view.set_grid_and_cell_size(selected_grid_size, clampi(best_cell, 12, 58))
 	else:
 		game_layer.add_theme_constant_override("margin_left", 18)
 		game_layer.add_theme_constant_override("margin_right", 18)
@@ -1100,16 +1282,17 @@ func _apply_responsive_layout() -> void:
 		cards_box.vertical = true
 		right_spacer.visible = true
 
+		var extra_timer_h := 30.0 if selected_timer_sec > 0.0 else 0.0
 		var avail_w := vp.x - 315.0 - 268.0 - 72.0
-		var avail_h := vp.y - 68.0
-		var best_cell := int(floor((minf(avail_w, avail_h) - float(BoardView.FRAME_PAD * 2)) / float(BoardModel.GRID_SIZE)))
-		board_view.set_cell_size(clampi(best_cell, 18, 30))
+		var avail_h := vp.y - 68.0 - extra_timer_h
+		var best_cell := int(floor((minf(avail_w, avail_h) - float(BoardView.FRAME_PAD * 2)) / float(selected_grid_size)))
+		board_view.set_grid_and_cell_size(selected_grid_size, clampi(best_cell, 14, 56))
 
 	if btn_confirm_place != null:
 		btn_confirm_place.visible = touch_ui_visible or is_portrait
 
 	# 讓所有彈出面板自動適配手機／平板螢幕寬高，不超出邊界
-	_clamp_panel(title_panel, 640.0, 480.0, vp)
+	_clamp_panel(title_panel, 660.0, 560.0, vp)
 	_clamp_panel(shop_panel, 940.0, 620.0, vp)
 	_clamp_panel(scoring_panel, 540.0, 480.0, vp)
 	_clamp_panel(pause_panel, 360.0, 340.0, vp)
@@ -1151,7 +1334,7 @@ func _refresh_left_hud() -> void:
 	var ex := _get_current_exhibition()
 	var target: int = int(ex["target_score"])
 	lbl_day_title.text = String(ex["title"])
-	lbl_day_sub.text = String(ex["subtitle"])
+	lbl_day_sub.text = "[%s] %s" % [_get_mode_tag(), String(ex["subtitle"])]
 
 	bar_day_progress.max_value = float(target)
 	bar_day_progress.value = minf(float(day_score), float(target))
@@ -1534,11 +1717,13 @@ func _show_end_run(victory: bool) -> void:
 		badge_names.append(String(GameData.badges_by_id.get(bid, {}).get("name", bid)))
 	var badge_str := "、".join(badge_names) if not badge_names.is_empty() else "無"
 
-	lbl_end_stats.text = """抵達展覽日：第 %d / %d 日
+	lbl_end_stats.text = """遊玩模式：%s
+抵達展覽日：第 %d / %d 日
 本局累積總分：%d 分（歷史最佳：%d 分）
 單幅最高估值：%d 分
 累計圍出封閉留白：%d 個
 本局徽章流派：%s""" % [
+		_get_mode_tag(),
 		reached_day,
 		GameData.exhibitions.size(),
 		total_run_score,

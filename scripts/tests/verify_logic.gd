@@ -66,10 +66,7 @@ func _init() -> void:
 		push_error("FAIL: salvage_dealer should increase shattered score")
 		failures += 1
 
-	# 5. 測試 20x20 棋盤、2 格剪刀與細長裂隙
-	if BoardModel.GRID_SIZE != 20:
-		push_error("FAIL: expected 20x20 grid, got " + str(BoardModel.GRID_SIZE))
-		failures += 1
+	# 5. 測試 10x10、20x20、30x30 三種棋盤與 2 格剪刀
 	if not BoardModel.can_snip_cell([Vector2i(0,0), Vector2i(1,0)], Vector2i(1,0)):
 		push_error("FAIL: 2-cell piece should be snippable down to 1 cell")
 		failures += 1
@@ -77,18 +74,27 @@ func _init() -> void:
 		push_error("FAIL: 1-cell piece should NOT be snippable")
 		failures += 1
 
-	var b2 := BoardModel.new(5)
-	# 在 (12,12)~(16,14) 圍出 3x1 細長裂隙：(13,13),(14,13),(15,13)
-	var slit_ring: Array[Vector2i] = [
-		Vector2i(12,12), Vector2i(13,12), Vector2i(14,12), Vector2i(15,12), Vector2i(16,12),
-		Vector2i(12,13), Vector2i(16,13),
-		Vector2i(12,14), Vector2i(13,14), Vector2i(14,14), Vector2i(15,14), Vector2i(16,14),
-	]
-	b2.place_piece(slit_ring, Vector2i(0, 0), "moss_wave")
-	var a2 := VoidAnalyzer.analyze(b2)
-	if a2["voids"].size() != 1 or a2["voids"][0]["kind"] != "slit":
-		push_error("FAIL: expected 1 slit void on 20x20 board, got: " + str(a2["voids"]))
-		failures += 1
+	for sz: int in [10, 20, 30]:
+		var b_sz := BoardModel.new(5, sz)
+		if b_sz.grid_size != sz:
+			push_error("FAIL: grid_size mismatch " + str(sz))
+			failures += 1
+		var ox: int = sz - 6
+		var oy: int = sz - 4
+		var slit_ring: Array[Vector2i] = [
+			Vector2i(ox,oy), Vector2i(ox+1,oy), Vector2i(ox+2,oy), Vector2i(ox+3,oy), Vector2i(ox+4,oy),
+			Vector2i(ox,oy+1), Vector2i(ox+4,oy+1),
+			Vector2i(ox,oy+2), Vector2i(ox+1,oy+2), Vector2i(ox+2,oy+2), Vector2i(ox+3,oy+2), Vector2i(ox+4,oy+2),
+		]
+		b_sz.place_piece(slit_ring, Vector2i(0, 0), "moss_wave")
+		var a_sz := VoidAnalyzer.analyze(b_sz)
+		if a_sz["voids"].size() != 1 or a_sz["voids"][0]["kind"] != "slit":
+			push_error("FAIL: expected 1 slit void on %dx%d board" % [sz, sz])
+			failures += 1
+		var rnd_pos := b_sz.find_random_origin([Vector2i(0,0), Vector2i(1,0)], true)
+		if not b_sz.is_in_bounds(rnd_pos):
+			push_error("FAIL: find_random_origin out of bounds on %dx%d" % [sz, sz])
+			failures += 1
 
 	if failures == 0:
 		print("ALL_TESTS_PASSED: BoardModel, VoidAnalyzer, ScoreEngine OK!")

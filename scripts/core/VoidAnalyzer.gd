@@ -2,11 +2,18 @@ class_name VoidAnalyzer
 extends RefCounted
 ## Flood-Fill 封閉留白空洞偵測與異質接縫分析器
 
-const MAX_SCORABLE_VOID_SIZE := 24
 const DIRS := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 
+static func get_max_void_size(grid_size: int) -> int:
+	if grid_size <= 10:
+		return 18
+	elif grid_size <= 20:
+		return 24
+	return 36
+
 static func analyze(board: BoardModel) -> Dictionary:
-	var n := BoardModel.GRID_SIZE
+	var n := board.grid_size
+	var max_void := get_max_void_size(n)
 	var exterior: Dictionary = {}
 	var queue: Array[Vector2i] = []
 
@@ -52,7 +59,7 @@ static func analyze(board: BoardModel) -> Dictionary:
 						if board.is_in_bounds(nxt) and board.get_cell(nxt) == null and not exterior.has(nxt) and not visited_void.has(nxt):
 							visited_void[nxt] = true
 							q.append(nxt)
-				var info := _classify_void(comp)
+				var info := _classify_void(comp, max_void)
 				var v_idx := voids.size()
 				voids.append(info)
 				for vc in comp:
@@ -82,7 +89,7 @@ static func analyze(board: BoardModel) -> Dictionary:
 		"seam_count": seam_edges.size(),
 	}
 
-static func _classify_void(cells: Array[Vector2i]) -> Dictionary:
+static func _classify_void(cells: Array[Vector2i], max_void_size: int = 24) -> Dictionary:
 	var count := cells.size()
 	var min_x := cells[0].x
 	var max_x := cells[0].x
@@ -108,7 +115,7 @@ static func _classify_void(cells: Array[Vector2i]) -> Dictionary:
 	var label := "畫中留白"
 	var base_mult := 0.35
 
-	if count > MAX_SCORABLE_VOID_SIZE:
+	if count > max_void_size:
 		kind = "oversized"
 		label = "過大空域"
 		base_mult = 0.0

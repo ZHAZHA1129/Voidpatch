@@ -3,45 +3,49 @@ extends RefCounted
 ## 10x10 像素畫框核心狀態模型
 ## 負責碎塊旋轉、翻轉、剪裁連通性檢查、放置與裂痕計算。
 
-const GRID_SIZE := 20
+const DEFAULT_GRID_SIZE := 20
 const BASE_MAX_CRACKS := 3
 
+var grid_size: int = DEFAULT_GRID_SIZE
 var grid: Array = [] # grid[y][x] = null 或 Dictionary{piece_uid, texture_id, crack_count, depth}
 var pieces_placed: int = 0
 var total_cracks: int = 0
 var max_cracks: int = BASE_MAX_CRACKS
 var next_uid: int = 1
 
-func _init(p_max_cracks: int = BASE_MAX_CRACKS) -> void:
+func _init(p_max_cracks: int = BASE_MAX_CRACKS, p_grid_size: int = DEFAULT_GRID_SIZE) -> void:
 	max_cracks = p_max_cracks
-	reset(p_max_cracks)
+	grid_size = clampi(p_grid_size, 10, 30)
+	reset(p_max_cracks, grid_size)
 
-func reset(p_max_cracks: int = BASE_MAX_CRACKS) -> void:
+func reset(p_max_cracks: int = BASE_MAX_CRACKS, p_grid_size: int = -1) -> void:
 	max_cracks = p_max_cracks
+	if p_grid_size > 0:
+		grid_size = clampi(p_grid_size, 10, 30)
 	pieces_placed = 0
 	total_cracks = 0
 	next_uid = 1
 	grid.clear()
-	for y in range(GRID_SIZE):
+	for y in range(grid_size):
 		var row: Array = []
-		row.resize(GRID_SIZE)
-		for x in range(GRID_SIZE):
+		row.resize(grid_size)
+		for x in range(grid_size):
 			row[x] = null
 		grid.append(row)
 
 func clone() -> BoardModel:
-	var copy := BoardModel.new(max_cracks)
+	var copy := BoardModel.new(max_cracks, grid_size)
 	copy.pieces_placed = pieces_placed
 	copy.total_cracks = total_cracks
 	copy.next_uid = next_uid
-	for y in range(GRID_SIZE):
-		for x in range(GRID_SIZE):
+	for y in range(grid_size):
+		for x in range(grid_size):
 			if grid[y][x] != null:
 				copy.grid[y][x] = grid[y][x].duplicate()
 	return copy
 
 func is_in_bounds(pos: Vector2i) -> bool:
-	return pos.x >= 0 and pos.x < GRID_SIZE and pos.y >= 0 and pos.y < GRID_SIZE
+	return pos.x >= 0 and pos.x < grid_size and pos.y >= 0 and pos.y < grid_size
 
 func get_cell(pos: Vector2i):
 	if not is_in_bounds(pos):
@@ -50,16 +54,16 @@ func get_cell(pos: Vector2i):
 
 func get_occupied_count() -> int:
 	var count := 0
-	for y in range(GRID_SIZE):
-		for x in range(GRID_SIZE):
+	for y in range(grid_size):
+		for x in range(grid_size):
 			if grid[y][x] != null:
 				count += 1
 	return count
 
 func get_gold_foil_count() -> int:
 	var count := 0
-	for y in range(GRID_SIZE):
-		for x in range(GRID_SIZE):
+	for y in range(grid_size):
+		for x in range(grid_size):
 			var c = grid[y][x]
 			if c != null and c["texture_id"] == "gold_foil":
 				count += 1
@@ -126,13 +130,34 @@ func has_any_safe_placement(hand_pieces: Array) -> bool:
 		for flip_i in range(2):
 			var cur := base_cells if flip_i == 0 else flip_cells_h(base_cells)
 			for _rot in range(4):
-				for y in range(GRID_SIZE):
-					for x in range(GRID_SIZE):
+				for y in range(grid_size):
+					for x in range(grid_size):
 						var chk := check_placement(cur, Vector2i(x, y))
 						if chk["in_bounds"] and not chk["would_shatter"]:
 							return true
 				cur = rotate_cells_cw(cur)
 	return false
+
+func find_random_origin(cells: Array[Vector2i], prefer_safe: bool = true) -> Vector2i:
+	var bsize := get_bounds_size(cells)
+	var max_x := maxi(0, grid_size - bsize.x)
+	var max_y := maxi(0, grid_size - bsize.y)
+	var safe_list: Array[Vector2i] = []
+	var fallback_list: Array[Vector2i] = []
+	for y in range(max_y + 1):
+		for x in range(max_x + 1):
+			var pos := Vector2i(x, y)
+			var chk := check_placement(cells, pos)
+			if chk["in_bounds"]:
+				if not chk["would_shatter"]:
+					safe_list.append(pos)
+				else:
+					fallback_list.append(pos)
+	if prefer_safe and not safe_list.is_empty():
+		return safe_list[randi() % safe_list.size()]
+	if not fallback_list.is_empty():
+		return fallback_list[randi() % fallback_list.size()]
+	return Vector2i.ZERO
 
 # ---------------- 靜態幾何工具 ----------------
 
