@@ -226,25 +226,32 @@ func _build_game_ui() -> void:
 	root_hbox.add_theme_constant_override("separation", 18)
 	game_layer.add_child(root_hbox)
 
-	# --- 左欄：展覽進度、即時算分、裂痕、徽章 ---
+	# --- 左欄：固定寬度外殼，避免任何文字變更牽動中間畫框 ---
+	var left_slot := Control.new()
+	left_slot.custom_minimum_size = Vector2(315, 0)
+	left_slot.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	left_slot.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	left_slot.clip_contents = true
+	root_hbox.add_child(left_slot)
+
 	var left_panel := PanelContainer.new()
-	left_panel.custom_minimum_size = Vector2(310, 0)
-	left_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	left_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	left_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
 	left_panel.clip_contents = true
-	root_hbox.add_child(left_panel)
+	left_slot.add_child(left_panel)
 
 	var left_v := VBoxContainer.new()
-	left_v.add_theme_constant_override("separation", 10)
+	left_v.add_theme_constant_override("separation", 8)
 	left_panel.add_child(left_v)
 
 	lbl_day_title = Label.new()
+	lbl_day_title.clip_text = true
 	lbl_day_title.add_theme_font_size_override("font_size", 20)
 	lbl_day_title.add_theme_color_override("font_color", Color(0.98, 0.85, 0.52))
 	left_v.add_child(lbl_day_title)
 
 	lbl_day_sub = Label.new()
-	lbl_day_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lbl_day_sub.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	lbl_day_sub.custom_minimum_size = Vector2(0, 22)
 	lbl_day_sub.add_theme_font_size_override("font_size", 13)
 	lbl_day_sub.add_theme_color_override("font_color", Color(0.75, 0.71, 0.65))
 	left_v.add_child(lbl_day_sub)
@@ -255,6 +262,7 @@ func _build_game_ui() -> void:
 	left_v.add_child(bar_day_progress)
 
 	lbl_day_progress = Label.new()
+	lbl_day_progress.clip_text = true
 	lbl_day_progress.add_theme_font_size_override("font_size", 15)
 	left_v.add_child(lbl_day_progress)
 
@@ -272,11 +280,19 @@ func _build_game_ui() -> void:
 
 	left_v.add_child(HSeparator.new())
 
-	# 即時算分面板
+	# 即時算分面板（固定高度外殼，預覽文字換行絕不推動下方元件）
+	var score_slot := Control.new()
+	score_slot.custom_minimum_size = Vector2(0, 158)
+	score_slot.clip_contents = true
+	left_v.add_child(score_slot)
+
 	var score_box := PanelContainer.new()
-	left_v.add_child(score_box)
+	score_box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	score_box.clip_contents = true
+	score_slot.add_child(score_box)
+
 	var sv := VBoxContainer.new()
-	sv.add_theme_constant_override("separation", 6)
+	sv.add_theme_constant_override("separation", 4)
 	score_box.add_child(sv)
 
 	var sc_head := Label.new()
@@ -286,25 +302,28 @@ func _build_game_ui() -> void:
 	sv.add_child(sc_head)
 
 	lbl_score_formula = Label.new()
-	lbl_score_formula.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lbl_score_formula.custom_minimum_size = Vector2(254, 28)
-	lbl_score_formula.add_theme_font_size_override("font_size", 19)
+	lbl_score_formula.clip_text = true
+	lbl_score_formula.custom_minimum_size = Vector2(0, 26)
+	lbl_score_formula.add_theme_font_size_override("font_size", 18)
 	lbl_score_formula.add_theme_color_override("font_color", Color(0.55, 0.96, 0.90))
 	sv.add_child(lbl_score_formula)
 
 	lbl_score_preview = Label.new()
-	lbl_score_preview.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lbl_score_preview.custom_minimum_size = Vector2(254, 42)
+	lbl_score_preview.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	lbl_score_preview.custom_minimum_size = Vector2(0, 48)
+	lbl_score_preview.clip_text = true
 	lbl_score_preview.add_theme_font_size_override("font_size", 14)
 	lbl_score_preview.add_theme_color_override("font_color", Color(0.98, 0.88, 0.54))
 	sv.add_child(lbl_score_preview)
 
 	lbl_void_summary = Label.new()
-	lbl_void_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lbl_void_summary.clip_text = true
+	lbl_void_summary.custom_minimum_size = Vector2(0, 22)
 	lbl_void_summary.add_theme_font_size_override("font_size", 13)
 	sv.add_child(lbl_void_summary)
 
 	lbl_cracks = Label.new()
+	lbl_cracks.clip_text = true
 	lbl_cracks.add_theme_font_size_override("font_size", 16)
 	left_v.add_child(lbl_cracks)
 
@@ -312,6 +331,7 @@ func _build_game_ui() -> void:
 
 	var badge_title := Label.new()
 	badge_title.text = "已裝備規則徽章（滑鼠懸停看效果）"
+	badge_title.clip_text = true
 	badge_title.add_theme_font_size_override("font_size", 13)
 	badge_title.add_theme_color_override("font_color", Color(0.78, 0.74, 0.66))
 	left_v.add_child(badge_title)
@@ -322,7 +342,7 @@ func _build_game_ui() -> void:
 	badge_grid.add_theme_constant_override("v_separation", 8)
 	left_v.add_child(badge_grid)
 
-	# --- 中欄：10x10 畫框舞台 ---
+	# --- 中欄：20x20 畫框舞台 ---
 	var center_v := VBoxContainer.new()
 	center_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	center_v.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -331,6 +351,8 @@ func _build_game_ui() -> void:
 
 	lbl_hint_banner = Label.new()
 	lbl_hint_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl_hint_banner.custom_minimum_size = Vector2(0, 26)
+	lbl_hint_banner.clip_text = true
 	lbl_hint_banner.add_theme_font_size_override("font_size", 15)
 	lbl_hint_banner.add_theme_color_override("font_color", Color(0.92, 0.86, 0.74))
 	center_v.add_child(lbl_hint_banner)
@@ -344,11 +366,18 @@ func _build_game_ui() -> void:
 	board_view.hover_preview_changed.connect(_on_hover_preview_changed)
 	board_center.add_child(board_view)
 
-	# --- 右欄：當前碎塊、下一個方塊預告與工具操作 ---
+	# --- 右欄：固定寬度外殼，避免任何文字變更牽動中間畫框 ---
+	var right_slot := Control.new()
+	right_slot.custom_minimum_size = Vector2(268, 0)
+	right_slot.size_flags_horizontal = Control.SIZE_SHRINK_END
+	right_slot.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right_slot.clip_contents = true
+	root_hbox.add_child(right_slot)
+
 	var right_panel := PanelContainer.new()
-	right_panel.custom_minimum_size = Vector2(265, 0)
-	right_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	root_hbox.add_child(right_panel)
+	right_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	right_panel.clip_contents = true
+	right_slot.add_child(right_panel)
 
 	var right_v := VBoxContainer.new()
 	right_v.add_theme_constant_override("separation", 8)
