@@ -229,7 +229,9 @@ func _build_game_ui() -> void:
 	# --- 左欄：展覽進度、即時算分、裂痕、徽章 ---
 	var left_panel := PanelContainer.new()
 	left_panel.custom_minimum_size = Vector2(310, 0)
+	left_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	left_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	left_panel.clip_contents = true
 	root_hbox.add_child(left_panel)
 
 	var left_v := VBoxContainer.new()
@@ -284,11 +286,15 @@ func _build_game_ui() -> void:
 	sv.add_child(sc_head)
 
 	lbl_score_formula = Label.new()
+	lbl_score_formula.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lbl_score_formula.custom_minimum_size = Vector2(254, 28)
 	lbl_score_formula.add_theme_font_size_override("font_size", 19)
 	lbl_score_formula.add_theme_color_override("font_color", Color(0.55, 0.96, 0.90))
 	sv.add_child(lbl_score_formula)
 
 	lbl_score_preview = Label.new()
+	lbl_score_preview.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lbl_score_preview.custom_minimum_size = Vector2(254, 42)
 	lbl_score_preview.add_theme_font_size_override("font_size", 14)
 	lbl_score_preview.add_theme_color_override("font_color", Color(0.98, 0.88, 0.54))
 	sv.add_child(lbl_score_preview)
@@ -838,7 +844,6 @@ func _on_board_cell_clicked(origin: Vector2i) -> void:
 
 	if shattered:
 		AudioManager.play_sfx("shatter", 1.0, 0.0)
-		board_view.trigger_shake(12.0, 0.40)
 		board_view.spawn_popup("裂痕超載・畫作碎裂！", center_pos, Color(1.0, 0.25, 0.25))
 		_begin_scoring(true)
 		return
@@ -849,7 +854,6 @@ func _on_board_cell_clicked(origin: Vector2i) -> void:
 			board_view.spawn_popup("金繼修復 +%d！" % (new_cracks * 35), center_pos, Color(1.0, 0.90, 0.35))
 		else:
 			AudioManager.play_sfx("crack", 1.0)
-			board_view.trigger_shake(5.5, 0.16)
 			board_view.spawn_popup("裂痕 +%d" % new_cracks, center_pos, Color(1.0, 0.45, 0.35))
 	else:
 		AudioManager.play_sfx("place", randf_range(0.95, 1.08))
