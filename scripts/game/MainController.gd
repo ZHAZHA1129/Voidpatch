@@ -213,10 +213,11 @@ func _build_title_ui() -> void:
 	btn_fs.pressed.connect(_toggle_fullscreen)
 	btn_box.add_child(btn_fs)
 
-	var btn_quit := Button.new()
-	btn_quit.text = "離開畫室"
-	btn_quit.pressed.connect(func(): get_tree().quit())
-	btn_box.add_child(btn_quit)
+	if not OS.has_feature("web"):
+		var btn_quit := Button.new()
+		btn_quit.text = "離開畫室"
+		btn_quit.pressed.connect(func(): get_tree().quit())
+		btn_box.add_child(btn_quit)
 
 func _build_game_ui() -> void:
 	game_layer = MarginContainer.new()

@@ -5,6 +5,7 @@
 本地檔/*.exe
 本地檔/*.pck
 本地檔/*.zip
+web_build/
 
 # 系統暫存檔
 .DS_Store
